@@ -54,6 +54,10 @@ function toSequenceRow(row: Record<string, unknown>): SequenceRow | null {
   }
 }
 
+// `userId` MUST come from a verified `supabase.auth.getClaims()`/`getUser()`
+// call made by the caller (e.g. `claims.claims.sub`) — never from a route
+// param, request body, or other client-supplied value. This function trusts
+// its argument; it does not re-derive or re-verify identity itself.
 export async function getSequence(userId: string, id: string): Promise<SequenceRow | null> {
   const supabase = await createClient()
   const { data, error } = await supabase
@@ -67,6 +71,8 @@ export async function getSequence(userId: string, id: string): Promise<SequenceR
   return toSequenceRow(data)
 }
 
+// Same `userId` contract as `getSequence` above — must be verified by the
+// caller, never trusted from client input.
 export async function listSequences(userId: string): Promise<SequenceRow[]> {
   const supabase = await createClient()
   const { data, error } = await supabase

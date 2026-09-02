@@ -43,6 +43,10 @@ export function CreateSequenceForm() {
         router.push('/auth/login')
         return
       }
+      if (result.error === 'rate_limited') {
+        setError('Too many generations in a short time — wait a minute and try again.')
+        return
+      }
       setError('Generation failed — try again.')
       return
     }

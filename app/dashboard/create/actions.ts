@@ -4,10 +4,16 @@ import { createClient } from '@/lib/supabase/server'
 import { sequenceInputSchema, generatedSequenceSchema, type GeneratedSequence, type SequenceInput } from '@/lib/schemas/sequence'
 import { generateSequence } from '@/data/openrouter'
 import { saveSequence } from '@/data/sequences'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export type ActionResult<T> =
   | ({ ok: true } & T)
-  | { ok: false; error: 'unauthorized' | 'invalid_input' | 'invalid_sequence' | 'generation_failed' | 'save_failed' }
+  | { ok: false; error: 'unauthorized' | 'invalid_input' | 'invalid_sequence' | 'generation_failed' | 'save_failed' | 'rate_limited' }
+
+// Each generation is a real, billed OpenRouter call — cap how often one
+// authenticated user can trigger it. See lib/rate-limit.ts for caveats.
+const GENERATE_RATE_LIMIT = 10
+const GENERATE_RATE_WINDOW_MS = 60_000
 
 export async function generateSequenceAction(
   rawInput: unknown
@@ -15,6 +21,11 @@ export async function generateSequenceAction(
   const supabase = await createClient()
   const { data: claims, error: authError } = await supabase.auth.getClaims()
   if (authError || !claims) return { ok: false, error: 'unauthorized' }
+
+  const userId = claims.claims.sub as string
+  if (!checkRateLimit(`generate:${userId}`, GENERATE_RATE_LIMIT, GENERATE_RATE_WINDOW_MS)) {
+    return { ok: false, error: 'rate_limited' }
+  }
 
   const parsedInput = sequenceInputSchema.safeParse(rawInput)
   if (!parsedInput.success) return { ok: false, error: 'invalid_input' }
