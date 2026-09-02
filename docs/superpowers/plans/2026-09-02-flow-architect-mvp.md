@@ -1157,11 +1157,14 @@ test('real OpenRouter integration produces a renderable sequence', async ({ page
 
   await page.goto('/dashboard/create')
   await page.getByLabel('Peak pose').fill('Crow')
-  await page.getByRole('button', { name: 'Generate sequence' }).click({ timeout: 30_000 })
+  // Local timeouts below (not the 90s test-level budget, which they'd
+  // otherwise override down to) sized for measured real generation latency
+  // (observed 32.5s-46s+ end to end across real runs) with headroom.
+  await page.getByRole('button', { name: 'Generate sequence' }).click({ timeout: 60_000 })
 
   // Real model call — assert the visible structure, not exact wording.
   // Successful rendering here already implies server-side Zod validation passed.
-  await expect(page.getByText('Your sequence')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Your sequence')).toBeVisible({ timeout: 60_000 })
   // Scoped to role: heading, not getByText. These five are real <h3>
   // section headings (components/sequence-display.tsx's Section component)
   // — real (non-mocked) model prose can plausibly reuse the same word in a
