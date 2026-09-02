@@ -6,14 +6,29 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { sequenceInputSchema, type SequenceInput, type GeneratedSequence } from '@/lib/schemas/sequence'
 import { generateSequenceAction, saveSequenceAction } from '@/app/dashboard/create/actions'
 import { SequenceDisplay } from '@/components/sequence-display'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form'
 import { useRouter } from 'next/navigation'
 
 type Preview = { input: SequenceInput; sequence: GeneratedSequence; model: string }
+
+const LEVELS = [
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'advanced', label: 'Advanced' },
+]
+
+const STYLES = [
+  { value: 'vinyasa', label: 'Vinyasa' },
+  { value: 'hatha', label: 'Hatha' },
+  { value: 'yin', label: 'Yin' },
+  { value: 'restorative', label: 'Restorative' },
+  { value: 'power', label: 'Power' },
+]
 
 export function CreateSequenceForm() {
   const router = useRouter()
@@ -71,9 +86,25 @@ export function CreateSequenceForm() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onGenerate)} className="flex flex-col gap-4">
+        <form
+          onSubmit={form.handleSubmit(onGenerate)}
+          className="flex max-w-xl flex-col gap-7"
+        >
+          <FormField
+            control={form.control}
+            name="peakPose"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Peak pose</FormLabel>
+                <FormControl>
+                  <Input placeholder="Half Moon" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
           <FormField
             control={form.control}
             name="durationMinutes"
@@ -83,6 +114,7 @@ export function CreateSequenceForm() {
                 <FormControl>
                   <Input
                     type="number"
+                    className="max-w-32"
                     {...field}
                     onChange={(e) => field.onChange(e.target.valueAsNumber)}
                   />
@@ -97,30 +129,29 @@ export function CreateSequenceForm() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Student level</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select level" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="beginner">Beginner</SelectItem>
-                    <SelectItem value="intermediate">Intermediate</SelectItem>
-                    <SelectItem value="advanced">Advanced</SelectItem>
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <SegmentedControl
+                    options={LEVELS}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
           <FormField
             control={form.control}
-            name="peakPose"
+            name="teachingStyle"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Peak pose</FormLabel>
+                <FormLabel>Teaching style</FormLabel>
                 <FormControl>
-                  <Input {...field} />
+                  <SegmentedControl
+                    options={STYLES}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -133,32 +164,8 @@ export function CreateSequenceForm() {
               <FormItem>
                 <FormLabel>Theme (optional)</FormLabel>
                 <FormControl>
-                  <Input {...field} />
+                  <Input placeholder="Steadiness through transition" {...field} />
                 </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="teachingStyle"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Teaching style</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select style" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="vinyasa">Vinyasa</SelectItem>
-                    <SelectItem value="hatha">Hatha</SelectItem>
-                    <SelectItem value="yin">Yin</SelectItem>
-                    <SelectItem value="restorative">Restorative</SelectItem>
-                    <SelectItem value="power">Power</SelectItem>
-                  </SelectContent>
-                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -170,27 +177,45 @@ export function CreateSequenceForm() {
               <FormItem>
                 <FormLabel>Additional instructions (optional)</FormLabel>
                 <FormControl>
-                  <Textarea {...field} />
+                  <Textarea
+                    placeholder="Avoid deep wrist loading. One student is pregnant."
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <Button type="submit" disabled={pending}>
-            {preview ? 'Regenerate' : 'Generate sequence'}
-          </Button>
+
+          <div className="mt-1 flex items-center gap-5">
+            <Button type="submit" disabled={pending}>
+              {preview ? 'Regenerate' : 'Generate sequence'}
+            </Button>
+            {pending && (
+              <span className="flex items-center gap-3 text-sm text-muted-foreground">
+                <span className="relative block h-px w-9 bg-border">
+                  <span className="absolute inset-y-0 left-0 block w-1/3 animate-drift bg-primary" />
+                </span>
+                Composing…
+              </span>
+            )}
+          </div>
         </form>
       </Form>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-6 max-w-xl text-sm text-destructive">{error}</p>}
 
       {preview && (
-        <div className="flex flex-col gap-4">
+        <section className="mt-16 border-t pt-10">
+          <div className="mb-8 flex items-baseline justify-between gap-4">
+            <h2 className="eyebrow">Preview</h2>
+            <Badge variant="outline">Not saved</Badge>
+          </div>
           <SequenceDisplay sequence={preview.sequence} />
-          <Button onClick={onSave} disabled={pending}>
+          <Button className="mt-12" onClick={onSave} disabled={pending}>
             Save sequence
           </Button>
-        </div>
+        </section>
       )}
     </div>
   )

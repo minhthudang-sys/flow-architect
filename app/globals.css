@@ -4,52 +4,54 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    /* Warm ivory paper ground, warm near-black ink, deep pine accent.
+       One ink colour only — no gradients, no second hue. */
+    --background: 40 33% 96%;
+    --foreground: 25 12% 14%;
+    --card: 42 40% 98%;
+    --card-foreground: 25 12% 14%;
+    --popover: 42 40% 98%;
+    --popover-foreground: 25 12% 14%;
+    --primary: 164 32% 20%;
+    --primary-foreground: 42 40% 97%;
+    --secondary: 38 22% 91%;
+    --secondary-foreground: 25 12% 18%;
+    --muted: 38 22% 92%;
+    --muted-foreground: 28 7% 44%;
+    --accent: 38 24% 90%;
+    --accent-foreground: 25 12% 18%;
+    --destructive: 8 48% 42%;
+    --destructive-foreground: 42 40% 97%;
+    --border: 34 16% 86%;
+    --input: 34 16% 82%;
+    --ring: 164 30% 32%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    --radius: 0.375rem;
   }
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    --background: 24 8% 9%;
+    --foreground: 38 20% 91%;
+    --card: 24 8% 11%;
+    --card-foreground: 38 20% 91%;
+    --popover: 24 8% 11%;
+    --popover-foreground: 38 20% 91%;
+    --primary: 158 30% 66%;
+    --primary-foreground: 165 35% 10%;
+    --secondary: 24 7% 17%;
+    --secondary-foreground: 38 20% 91%;
+    --muted: 24 7% 16%;
+    --muted-foreground: 34 9% 60%;
+    --accent: 24 7% 18%;
+    --accent-foreground: 38 20% 91%;
+    --destructive: 8 50% 55%;
+    --destructive-foreground: 24 10% 10%;
+    --border: 26 7% 20%;
+    --input: 26 7% 24%;
+    --ring: 158 28% 50%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -64,5 +66,32 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "kern" 1;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+@layer components {
+  /* Structural label — the small letter-spaced caps used for section
+     headers and field labels. Editorial-poster register, not a heading. */
+  .eyebrow {
+    @apply text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground;
+  }
+}
+
+@layer utilities {
+  /* Paper tooth: a barely-there grain so surfaces read as printed stock
+     rather than flat screen white. Kept under 3% so it never reads as noise. */
+  .paper-grain::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .dark .paper-grain::before {
+    opacity: 0.035;
   }
 }

@@ -8,12 +8,12 @@ test('generate, preview, regenerate, save', async ({ page }) => {
   await page.getByLabel('Peak pose').fill('Crow')
   await page.getByRole('button', { name: 'Generate sequence' }).click()
 
-  await expect(page.getByText('Your sequence')).toBeVisible()
-  await expect(page.getByText('Warm-up')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Preview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Warm-up' })).toBeVisible()
 
   // Regenerate replaces the preview, does not navigate or persist yet
   await page.getByRole('button', { name: 'Regenerate' }).click()
-  await expect(page.getByText('Your sequence')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Preview' })).toBeVisible()
   await expect(page).toHaveURL(/dashboard\/create$/)
 
   await page.getByRole('button', { name: 'Save sequence' }).click()
@@ -25,13 +25,15 @@ test('generate, preview, regenerate, save', async ({ page }) => {
   // Scoped to :visible: the Save click above navigated here via router.push
   // (client-side), and Next.js 16's Cache Components / Instant Navigation
   // keeps the PREVIOUS route (/dashboard/create, whose own preview also
-  // renders "Your sequence"/"Warm-up") mounted-but-hidden in the DOM rather
+  // renders a "Warm-up" stage heading) mounted-but-hidden in the DOM rather
   // than unmounting it — real, intentional framework behavior, not a bug.
-  // getByText() alone would match both the hidden old preview and the
-  // visible new page and fail Playwright's strict mode; :visible resolves
-  // the ambiguity to the one instance actually on screen.
-  await expect(page.getByText('Your sequence').and(page.locator(':visible'))).toBeVisible()
-  await expect(page.getByText('Warm-up').and(page.locator(':visible'))).toBeVisible()
+  // A bare locator would match both the hidden old preview and the visible
+  // new page and fail Playwright's strict mode; :visible resolves the
+  // ambiguity to the one instance actually on screen.
+  await expect(page.getByRole('heading', { name: 'Crow' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Warm-up' }).and(page.locator(':visible'))
+  ).toBeVisible()
 
   // page.goto() below is a hard navigation (full document replace), so no
   // stale hidden-route content survives it — no :visible scoping needed here.
@@ -49,5 +51,5 @@ test('shows a validation error when Peak pose is left empty', async ({ page }) =
   await expect(page.locator('[data-slot="form-message"]')).toBeVisible()
   // Blocked client-side by zodResolver: no navigation, no generated preview.
   await expect(page).toHaveURL(/dashboard\/create$/)
-  await expect(page.getByText('Your sequence')).not.toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Preview' })).not.toBeVisible()
 })

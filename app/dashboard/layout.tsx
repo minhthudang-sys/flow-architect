@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { LogoutButton } from '@/components/logout-button'
+import { SiteHeader } from '@/components/site-header'
 
 export const instant = false
 
@@ -14,10 +15,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="min-h-svh">
-      <header className="flex justify-end p-4">
+      <SiteHeader>
         <LogoutButton />
-      </header>
-      {children}
+      </SiteHeader>
+      {/* single shared content column — pages no longer wrap themselves */}
+      <main className="mx-auto w-full max-w-3xl px-6 py-14 md:px-8">
+        {children}
+      </main>
     </div>
   )
 }

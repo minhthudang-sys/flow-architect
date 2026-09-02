@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import defaultTheme from "tailwindcss/defaultTheme";
 
 export default {
   darkMode: ["class"],
@@ -10,6 +11,10 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["var(--font-sans)", ...defaultTheme.fontFamily.sans],
+        serif: ["var(--font-serif)", ...defaultTheme.fontFamily.serif],
+      },
       colors: {
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
@@ -56,6 +61,17 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+      keyframes: {
+        // Breath-paced travel for the generating indicator — deliberately
+        // slower than a conventional spinner.
+        drift: {
+          "0%, 100%": { transform: "translateX(0%)" },
+          "50%": { transform: "translateX(200%)" },
+        },
+      },
+      animation: {
+        drift: "drift 2.6s ease-in-out infinite",
       },
     },
   },
