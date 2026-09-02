@@ -28,7 +28,7 @@
 - Repo linked to Vercel project `team-minh/flow-architect`.
 - Supabase provisioned via Vercel Marketplace (project ref `vidledjnntsadvnrhawh`). `.env.local` has real `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (already match what `lib/supabase/client.ts`/`server.ts` expect — no code changes needed there) plus Postgres/service-role credentials.
 - `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET`, `POSTGRES_PASSWORD`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL` are marked **Sensitive** in Production/Preview (Development stays non-sensitive — a Vercel platform requirement for local `env pull`).
-- Still needed before Task 1: a **Supabase personal access token** (human step — go to https://supabase.com/dashboard/account/tokens, generate one, `export SUPABASE_ACCESS_TOKEN=sbp_...` locally) so the Supabase CLI can run non-interactively. Don't use `supabase login`'s browser flow for this project — the access token is scriptable and works the same for every subsequent CLI command.
+- Supabase CLI is authenticated via `npx supabase login` (human completed the browser flow themselves) — this stores a credential globally (outside any repo/worktree), so every subsequent `supabase` CLI invocation on this machine, from any directory, picks it up automatically. No `SUPABASE_ACCESS_TOKEN` export needed.
 
 ---
 
@@ -40,10 +40,11 @@
 **Interfaces:**
 - Produces: table `public.sequences(id, user_id, duration_minutes, student_level, peak_pose, theme, teaching_style, additional_instructions, generated_sequence, model, created_at)`, readable/insertable only by its owner.
 
-- [ ] **Step 1: Set the access token and link the project**
+- [ ] **Step 1: Link the project**
+
+CLI auth is already configured (global `supabase login` credential — no env var needed):
 
 ```bash
-export SUPABASE_ACCESS_TOKEN=sbp_...   # from https://supabase.com/dashboard/account/tokens
 npx supabase@latest link --project-ref vidledjnntsadvnrhawh
 ```
 Expected: `Finished supabase link.`
@@ -270,7 +271,7 @@ export async function generateSequence(
 
   let raw: unknown
   try {
-    raw = JSON.parse(content)
+    raw = JSON.parse(stripMarkdownFences(content))
   } catch {
     throw new Error('OpenRouter response was not valid JSON')
   }
@@ -280,9 +281,20 @@ export async function generateSequence(
 
   return { sequence: parsed.data, model }
 }
+
+// Anthropic models routed through OpenRouter (confirmed here via Amazon
+// Bedrock) do not reliably honor response_format: { type: 'json_object' }
+// or an explicit "no markdown fences" prompt instruction — they still
+// sometimes wrap the JSON in a ```json ... ``` code fence. Strip one if
+// present; otherwise return the text unchanged.
+function stripMarkdownFences(text: string): string {
+  const trimmed = text.trim()
+  const match = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/)
+  return match ? match[1] : trimmed
+}
 ```
 
-> The model slug `anthropic/claude-sonnet-4.5` is a reasonable current default, not a verified-today catalog lookup — confirm it (or swap it) against OpenRouter's live model list before relying on it in production.
+> The model slug `anthropic/claude-sonnet-4.5` was confirmed live and working during Task 9 (real 200 response, routed via Amazon Bedrock, ~$0.027/call) — no change needed there. The actual real-world issue found was the markdown-fence-wrapping above, fixed by `stripMarkdownFences`.
 
 - [ ] **Step 3: Verify test-mode path with a throwaway script**
 
@@ -313,7 +325,7 @@ git commit -m "feat: add OpenRouter DAL with test-mode seam"
 - Modify: `package.json` (scripts)
 
 **Interfaces:**
-- Produces: `createTestUser()` helper (used by Tasks 6–8's specs too); `npm run test` (default, `OPENROUTER_TEST_MODE=1`) and `npm run test:real-ai` (Task 8) scripts.
+- Produces: `uniqueTestEmail`/`signUpAndLogIn` helpers in `tests/helpers/test-user.ts` (used by Tasks 6, 7, 8, 9's specs too); `npm run test` (default, `OPENROUTER_TEST_MODE=1`) and `npm run test:real-ai` (Task 9) scripts.
 
 - [ ] **Step 1: Install Playwright**
 
@@ -351,19 +363,40 @@ export default defineConfig({
 
 ```ts
 // tests/helpers/test-user.ts
-import { createClient } from '@supabase/supabase-js'
+import type { Page } from '@playwright/test'
 
+// `example.com` is an RFC 2606 reserved domain that this Supabase project's
+// signup validation rejects outright (confirmed against the real project:
+// `400 email_address_invalid`). `gmail.com` is confirmed to pass domain
+// validation; the local part is unrelated to any real person's address, so
+// nothing gets delivered to a real inbox even if email confirmation is ever
+// re-enabled for this project.
 export function uniqueTestEmail(prefix: string): string {
-  return `${prefix}+${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
+  return `flow-architect-e2e+${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}@gmail.com`
 }
 
-// Uses the anon key + real sign-up flow (no service-role key here — this
-// helper only ever acts as an ordinary end user would).
-export function anonSupabaseClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  )
+// Shared by every spec that needs a logged-in user (auth, generation,
+// privacy, real-ai) so the sign-up+login flow lives in exactly one place.
+// Relies on email-confirmation being disabled in this Supabase project's
+// auth settings for a fresh signup to be immediately usable; if it's on,
+// this needs a pre-seeded confirmed user instead.
+export async function signUpAndLogIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/auth/sign-up')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Repeat Password').fill(password)
+  await page.getByRole('button', { name: /sign up/i }).click()
+  // The sign-up handler is async; without waiting for it to actually land,
+  // an immediate goto('/auth/login') below can race it and log in against
+  // a not-yet-created account, failing with "Invalid login credentials".
+  await page.waitForURL(/sign-up-success/)
+
+  await page.goto('/auth/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  // The real login-form component's submit button reads "Login" (one word,
+  // components/login-form.tsx:93) — not "Log in" or "Sign in".
+  await page.getByRole('button', { name: /login/i }).click()
 }
 ```
 
@@ -372,9 +405,9 @@ export function anonSupabaseClient() {
 ```ts
 // tests/auth.spec.ts
 import { test, expect } from '@playwright/test'
-import { uniqueTestEmail } from './helpers/test-user'
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
-test('sign up, sign out, sign in', async ({ page }) => {
+test('sign up shows the confirmation screen', async ({ page }) => {
   const email = uniqueTestEmail('signup')
   const password = 'Test-password-123!'
 
@@ -392,22 +425,7 @@ test('signed-out user is redirected away from /dashboard', async ({ page }) => {
 })
 
 test('sign in then sign out', async ({ page }) => {
-  // Relies on email-confirmation being disabled in this Supabase project's
-  // auth settings for test signups to be immediately usable; if it's on,
-  // this test needs a pre-seeded confirmed user instead.
-  const email = uniqueTestEmail('signin')
-  const password = 'Test-password-123!'
-
-  await page.goto('/auth/sign-up')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
-
-  await page.goto('/auth/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(page, uniqueTestEmail('signin'), 'Test-password-123!')
   await expect(page).toHaveURL(/protected|dashboard/)
 
   await page.getByRole('button', { name: /logout|log out/i }).click()
@@ -422,7 +440,7 @@ test('sign in then sign out', async ({ page }) => {
 "test": "OPENROUTER_TEST_MODE=1 playwright test",
 "test:real-ai": "playwright test --config=playwright.real.config.ts"
 ```
-(`playwright.real.config.ts` is created in Task 8.)
+(`playwright.real.config.ts` is created in Task 9. `npm run test:real-ai` will not resolve until then — that's expected, nothing else invokes it before Task 9.)
 
 ```bash
 npm run test -- tests/auth.spec.ts
@@ -888,24 +906,10 @@ export default function CreateSequencePage() {
 ```ts
 // tests/sequence-generation.spec.ts
 import { test, expect } from '@playwright/test'
-import { anonSupabaseClient, uniqueTestEmail } from './helpers/test-user'
-
-async function signUpAndLogIn(page: import('@playwright/test').Page) {
-  const email = uniqueTestEmail('gen')
-  const password = 'Test-password-123!'
-  await page.goto('/auth/sign-up')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
-  await page.goto('/auth/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
-}
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
 test('generate, preview, regenerate, save', async ({ page }) => {
-  await signUpAndLogIn(page)
+  await signUpAndLogIn(page, uniqueTestEmail('gen'), 'Test-password-123!')
   await page.goto('/dashboard/create')
 
   await page.getByLabel('Peak pose').fill('Crow')
@@ -921,7 +925,9 @@ test('generate, preview, regenerate, save', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Save sequence' }).click()
   await expect(page).toHaveURL(/dashboard\/sequences\/[a-f0-9-]+$/)
-  await expect(page.getByText('Your sequence')).toBeVisible()
+  // Deliberately stops here — the detail page's rendered content is Task
+  // 7's deliverable (app/dashboard/sequences/[id]/page.tsx doesn't exist
+  // yet); Task 7 asserts on it in its own extension of this test.
 })
 ```
 
@@ -1008,11 +1014,27 @@ export default async function SequencePage({ params }: { params: Promise<{ id: s
 }
 ```
 
-- [ ] **Step 3: Extend the existing spec to cover the list page**
+- [ ] **Step 3: Extend the existing spec to cover the detail and list pages**
 
-Add to `tests/sequence-generation.spec.ts`, appended to the existing `'generate, preview, regenerate, save'` test right after the save assertion:
+Add to `tests/sequence-generation.spec.ts`, appended to the existing `'generate, preview, regenerate, save'` test right after the save/URL-match assertion (the browser is already sitting on `/dashboard/sequences/[id]` at this point — Task 6's test deliberately stopped there since this page didn't exist yet):
 
 ```ts
+  // This page is this task's deliverable — Task 6's test stopped short of
+  // asserting its content since it didn't exist yet.
+  //
+  // Scoped to :visible: the Save click above navigated here via router.push
+  // (client-side), and Next.js 16's Cache Components / Instant Navigation
+  // keeps the PREVIOUS route (/dashboard/create, whose own preview also
+  // renders "Your sequence"/"Warm-up") mounted-but-hidden in the DOM rather
+  // than unmounting it — real, intentional framework behavior, not a bug.
+  // getByText() alone would match both the hidden old preview and the
+  // visible new page and fail Playwright's strict mode; :visible resolves
+  // the ambiguity to the one instance actually on screen.
+  await expect(page.getByText('Your sequence').and(page.locator(':visible'))).toBeVisible()
+  await expect(page.getByText('Warm-up').and(page.locator(':visible'))).toBeVisible()
+
+  // page.goto() below is a hard navigation (full document replace), so no
+  // stale hidden-route content survives it — no :visible scoping needed here.
   await page.goto('/dashboard/sequences')
   await expect(page.getByText('Crow', { exact: false })).toBeVisible()
 ```
@@ -1042,7 +1064,7 @@ git commit -m "feat: add My Sequences list and view pages"
 ```ts
 // tests/privacy.spec.ts
 import { test, expect } from '@playwright/test'
-import { uniqueTestEmail } from './helpers/test-user'
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
 test('a user cannot view another user\'s sequence by direct URL', async ({ browser }) => {
   const password = 'Test-password-123!'
@@ -1050,16 +1072,7 @@ test('a user cannot view another user\'s sequence by direct URL', async ({ brows
   // User A: sign up, create and save a sequence
   const ctxA = await browser.newContext()
   const pageA = await ctxA.newPage()
-  const emailA = uniqueTestEmail('privacy-a')
-  await pageA.goto('/auth/sign-up')
-  await pageA.getByLabel('Email').fill(emailA)
-  await pageA.getByLabel('Password', { exact: true }).fill(password)
-  await pageA.getByLabel('Repeat Password').fill(password)
-  await pageA.getByRole('button', { name: /sign up/i }).click()
-  await pageA.goto('/auth/login')
-  await pageA.getByLabel('Email').fill(emailA)
-  await pageA.getByLabel('Password').fill(password)
-  await pageA.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(pageA, uniqueTestEmail('privacy-a'), password)
 
   await pageA.goto('/dashboard/create')
   await pageA.getByLabel('Peak pose').fill('Wheel')
@@ -1072,16 +1085,7 @@ test('a user cannot view another user\'s sequence by direct URL', async ({ brows
   // User B: sign up, then try the direct URL
   const ctxB = await browser.newContext()
   const pageB = await ctxB.newPage()
-  const emailB = uniqueTestEmail('privacy-b')
-  await pageB.goto('/auth/sign-up')
-  await pageB.getByLabel('Email').fill(emailB)
-  await pageB.getByLabel('Password', { exact: true }).fill(password)
-  await pageB.getByLabel('Repeat Password').fill(password)
-  await pageB.getByRole('button', { name: /sign up/i }).click()
-  await pageB.goto('/auth/login')
-  await pageB.getByLabel('Email').fill(emailB)
-  await pageB.getByLabel('Password').fill(password)
-  await pageB.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(pageB, uniqueTestEmail('privacy-b'), password)
 
   await pageB.goto(sequenceUrl)
   await expect(pageB.getByText('Wheel')).not.toBeVisible()
@@ -1125,6 +1129,11 @@ export default defineConfig({
   testMatch: ['**/*.real.spec.ts'],
   fullyParallel: false,
   reporter: 'list',
+  // Real generation measured at ~46s; Playwright's default 30s per-test
+  // timeout isn't enough for a genuine (non-mocked) OpenRouter call plus
+  // sign-up/login/navigation overhead. Generous headroom over the measured
+  // real-world latency, not a magic number.
+  timeout: 90_000,
   use: { baseURL: 'http://localhost:3000', trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
@@ -1141,33 +1150,35 @@ export default defineConfig({
 ```ts
 // tests/sequence-generation.real.spec.ts
 import { test, expect } from '@playwright/test'
-import { uniqueTestEmail } from './helpers/test-user'
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
 test('real OpenRouter integration produces a renderable sequence', async ({ page }) => {
-  const email = uniqueTestEmail('real-ai')
-  const password = 'Test-password-123!'
-  await page.goto('/auth/sign-up')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
-  await page.goto('/auth/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(page, uniqueTestEmail('real-ai'), 'Test-password-123!')
 
   await page.goto('/dashboard/create')
   await page.getByLabel('Peak pose').fill('Crow')
-  await page.getByRole('button', { name: 'Generate sequence' }).click({ timeout: 30_000 })
+  // Local timeouts below (not the 90s test-level budget, which they'd
+  // otherwise override down to) sized for measured real generation latency
+  // (observed 32.5s-46s+ end to end across real runs) with headroom.
+  await page.getByRole('button', { name: 'Generate sequence' }).click({ timeout: 60_000 })
 
   // Real model call — assert the visible structure, not exact wording.
   // Successful rendering here already implies server-side Zod validation passed.
-  await expect(page.getByText('Your sequence')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Warm-up')).toBeVisible()
-  await expect(page.getByText('Peak pose prep')).toBeVisible()
-  await expect(page.getByText('Main sequence')).toBeVisible()
-  await expect(page.getByText('Cooldown')).toBeVisible()
-  await expect(page.getByText('Savasana')).toBeVisible()
+  await expect(page.getByText('Your sequence')).toBeVisible({ timeout: 60_000 })
+  // Scoped to role: heading, not getByText. These five are real <h3>
+  // section headings (components/sequence-display.tsx's Section component)
+  // — real (non-mocked) model prose can plausibly reuse the same word in a
+  // sentence (confirmed: "Savasana" appeared both as the heading and mid-
+  // sentence in real output, e.g. "Rest in Savasana for 5-7 minutes..."),
+  // which getByText would match ambiguously. getByRole('heading', ...)
+  // matches only the heading element itself. "Your sequence" above is a
+  // CardTitle (a styled <div>, not a semantic heading), so it stays as
+  // getByText — no equivalent ambiguity risk observed across three real runs.
+  await expect(page.getByRole('heading', { name: 'Warm-up' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Peak pose prep' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Main sequence' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cooldown' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Savasana' })).toBeVisible()
 })
 ```
 
