@@ -23,5 +23,5 @@ test('sign in then sign out', async ({ page }) => {
   await expect(page).toHaveURL(/protected|dashboard/)
 
   await page.getByRole('button', { name: /logout|log out/i }).click()
-  await expect(page).toHaveURL(/auth\/login|^\/$/)
+  await expect(page).toHaveURL(/\/auth\/login$/)
 })

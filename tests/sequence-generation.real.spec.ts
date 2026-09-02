@@ -28,4 +28,5 @@ test('real OpenRouter integration produces a renderable sequence', async ({ page
   await expect(page.getByRole('heading', { name: 'Main sequence' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cooldown' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Savasana' })).toBeVisible()
+  await expect(page.getByText('Deterministic test-mode sequence')).toHaveCount(0)
 })
