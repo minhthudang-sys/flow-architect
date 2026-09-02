@@ -20,7 +20,7 @@ test('signed-out user is redirected away from /dashboard', async ({ page }) => {
 
 test('sign in then sign out', async ({ page }) => {
   await signUpAndLogIn(page, uniqueTestEmail('signin'), 'Test-password-123!')
-  await expect(page).toHaveURL(/protected|dashboard/)
+  await expect(page).toHaveURL(/\/dashboard$/)
 
   await page.getByRole('button', { name: /logout|log out/i }).click()
   await expect(page).toHaveURL(/\/auth\/login$/)
