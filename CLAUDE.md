@@ -69,6 +69,44 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
+## Project Rules: Flow Architect
+
+### AI / OpenRouter
+
+- All LLM calls happen server-side only — never from a Client Component.
+- `OPENROUTER_API_KEY` must never be prefixed `NEXT_PUBLIC_`, never imported into
+  client-reachable code, and must never appear in the browser.
+- Any test-only bypass flag (e.g. `OPENROUTER_TEST_MODE`) must be server-only and
+  must never be set in a Production or Preview environment.
+- Validate AI-generated output against a schema before persisting or rendering it —
+  never trust raw model output as-is.
+- Cap the size of AI-generated content in its schema (bounded string lengths, bounded
+  array lengths). An authenticated user re-submitting a payload directly must never be
+  able to persist unbounded data.
+- A Server Action that calls an LLM and a Server Action that persists the result are
+  independent security boundaries. Each must independently verify the caller's
+  identity — never assume an earlier action in the same flow already checked.
+
+### Supabase / RLS
+
+- RLS must be enabled on every user-data table.
+- Every RLS policy must be owner-scoped using `auth.uid()`.
+- Users may only read their own records.
+- Users may only insert records owned by themselves.
+- Users may only update their own records.
+- Users may only delete their own records.
+- Signed-out users must not access user data.
+- Never disable RLS to solve a development issue.
+- RLS alone is not sufficient for a table to be reachable at all — as of a
+  2026-04-28 Supabase platform change, a new table also needs an explicit
+  `grant select, insert, ... to authenticated` (never `anon`), or every request
+  fails with a `42501` permission error regardless of policy.
+- Use `supabase.auth.getClaims()` (preferred — verifies the JWT signature
+  locally, no network call) or `supabase.auth.getUser()` (also safe, but makes a
+  network call to the Auth server) for authorization checks — never
+  `supabase.auth.getSession()`, whose embedded user object is not guaranteed
+  revalidated.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know
