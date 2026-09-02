@@ -65,6 +65,10 @@ export async function generateSequence(
   const content = body.choices?.[0]?.message?.content
   const model: string = body.model ?? 'unknown'
 
+  if (typeof content !== 'string' || !content) {
+    throw new Error('OpenRouter returned no content')
+  }
+
   let raw: unknown
   try {
     raw = JSON.parse(stripMarkdownFences(content))
@@ -85,6 +89,6 @@ export async function generateSequence(
 // present; otherwise return the text unchanged.
 function stripMarkdownFences(text: string): string {
   const trimmed = text.trim()
-  const match = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/)
+  const match = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```/)
   return match ? match[1] : trimmed
 }
