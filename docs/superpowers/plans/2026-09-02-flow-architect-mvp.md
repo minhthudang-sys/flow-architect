@@ -1010,9 +1010,20 @@ Add to `tests/sequence-generation.spec.ts`, appended to the existing `'generate,
 ```ts
   // This page is this task's deliverable — Task 6's test stopped short of
   // asserting its content since it didn't exist yet.
-  await expect(page.getByText('Your sequence')).toBeVisible()
-  await expect(page.getByText('Warm-up')).toBeVisible()
+  //
+  // Scoped to :visible: the Save click above navigated here via router.push
+  // (client-side), and Next.js 16's Cache Components / Instant Navigation
+  // keeps the PREVIOUS route (/dashboard/create, whose own preview also
+  // renders "Your sequence"/"Warm-up") mounted-but-hidden in the DOM rather
+  // than unmounting it — real, intentional framework behavior, not a bug.
+  // getByText() alone would match both the hidden old preview and the
+  // visible new page and fail Playwright's strict mode; :visible resolves
+  // the ambiguity to the one instance actually on screen.
+  await expect(page.getByText('Your sequence').and(page.locator(':visible'))).toBeVisible()
+  await expect(page.getByText('Warm-up').and(page.locator(':visible'))).toBeVisible()
 
+  // page.goto() below is a hard navigation (full document replace), so no
+  // stale hidden-route content survives it — no :visible scoping needed here.
   await page.goto('/dashboard/sequences')
   await expect(page.getByText('Crow', { exact: false })).toBeVisible()
 ```
