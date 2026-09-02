@@ -314,7 +314,7 @@ git commit -m "feat: add OpenRouter DAL with test-mode seam"
 - Modify: `package.json` (scripts)
 
 **Interfaces:**
-- Produces: `createTestUser()` helper (used by Tasks 6–8's specs too); `npm run test` (default, `OPENROUTER_TEST_MODE=1`) and `npm run test:real-ai` (Task 8) scripts.
+- Produces: `uniqueTestEmail`/`signUpAndLogIn` helpers in `tests/helpers/test-user.ts` (used by Tasks 6, 7, 8, 9's specs too); `npm run test` (default, `OPENROUTER_TEST_MODE=1`) and `npm run test:real-ai` (Task 9) scripts.
 
 - [ ] **Step 1: Install Playwright**
 
