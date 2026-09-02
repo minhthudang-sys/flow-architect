@@ -38,3 +38,16 @@ test('generate, preview, regenerate, save', async ({ page }) => {
   await page.goto('/dashboard/sequences')
   await expect(page.getByText('Crow', { exact: false })).toBeVisible()
 })
+
+test('shows a validation error when Peak pose is left empty', async ({ page }) => {
+  await signUpAndLogIn(page, uniqueTestEmail('validation'), 'Test-password-123!')
+  await page.goto('/dashboard/create')
+
+  // Peak pose defaults to empty — click Generate without filling it.
+  await page.getByRole('button', { name: 'Generate sequence' }).click()
+
+  await expect(page.locator('[data-slot="form-message"]')).toBeVisible()
+  // Blocked client-side by zodResolver: no navigation, no generated preview.
+  await expect(page).toHaveURL(/dashboard\/create$/)
+  await expect(page.getByText('Your sequence')).not.toBeVisible()
+})
