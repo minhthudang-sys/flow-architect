@@ -36,7 +36,7 @@ Flow Architect is an AI-powered yoga sequencing coach. A teacher supplies class 
 ### Database schema
 
 ```sql
-create table sequences (
+create table public.sequences (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id),
   duration_minutes int not null,
@@ -49,8 +49,8 @@ create table sequences (
   model text not null,
   created_at timestamptz not null default now()
 );
-alter table sequences enable row level security;
 ```
+(RLS enablement and grants are in the RLS section below — schema-qualified `public.sequences` throughout, to match the explicit grants that section requires.)
 
 `model` records which OpenRouter model actually produced the sequence — read from the OpenRouter API response's own `model` field (the model that served the request), not just echoed back from what was requested, so it stays accurate under any provider-side routing/fallback.
 
@@ -58,13 +58,25 @@ alter table sequences enable row level security;
 
 ### RLS — minimal by design
 
-Only the two operations the app performs get policies; no update/delete policy exists at all, not even a restrictive one:
+Only the two operations the app performs get policies; no update/delete policy exists at all, not even a restrictive one. Two things verified against current Supabase docs/CLI skill guidance while writing this, both incorporated below:
+
+- **Grants are required in addition to RLS.** As of a 2026-04-28 Supabase platform change, new tables in `public` are no longer exposed to the Data API by default — RLS alone is not sufficient, an explicit `grant` is also required or every request fails with a `42501` permission error regardless of policies. No grant is given to `anon` at all: this app requires authentication for any sequence access, so unauthenticated requests should fail at the grant layer, not just the RLS layer.
+- **`to authenticated` + `(select auth.uid())`, not bare `auth.uid()` or `auth.role()`.** `auth.role() = 'authenticated'` is deprecated and breaks silently if anonymous sign-ins are ever enabled (anonymous users also carry the `authenticated` Postgres role). The `to authenticated` clause on the policy itself is the correct role check; wrapping `auth.uid()` in `select` is Supabase's documented pattern for better per-row query plan caching.
 
 ```sql
-create policy "select own sequences" on sequences
-  for select using (auth.uid() = user_id);
-create policy "insert own sequences" on sequences
-  for insert with check (auth.uid() = user_id);
+alter table public.sequences enable row level security;
+
+grant select, insert on public.sequences to authenticated;
+
+create policy "select own sequences"
+on public.sequences for select
+to authenticated
+using ( (select auth.uid()) = user_id );
+
+create policy "insert own sequences"
+on public.sequences for insert
+to authenticated
+with check ( (select auth.uid()) = user_id );
 ```
 
 `getSequence`/`listSequences` rely on RLS alone for ownership — a non-owner's query simply returns no row, which is also the cross-user-privacy enforcement mechanism for the `/dashboard/sequences/[id]` page. No separate manual ownership check is needed on top of RLS for reads.
