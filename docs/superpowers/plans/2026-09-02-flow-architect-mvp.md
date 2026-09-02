@@ -375,6 +375,10 @@ export async function signUpAndLogIn(page: Page, email: string, password: string
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Repeat Password').fill(password)
   await page.getByRole('button', { name: /sign up/i }).click()
+  // The sign-up handler is async; without waiting for it to actually land,
+  // an immediate goto('/auth/login') below can race it and log in against
+  // a not-yet-created account, failing with "Invalid login credentials".
+  await page.waitForURL(/sign-up-success/)
 
   await page.goto('/auth/login')
   await page.getByLabel('Email').fill(email)
