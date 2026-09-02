@@ -71,8 +71,26 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## Project Rules: Flow Architect
 
+### The app
+
+Flow Architect is an AI sequencing coach for yoga teachers. A teacher supplies the
+class parameters — duration, student level, peak pose, teaching style, optional theme
+and notes — and an LLM (via OpenRouter) drafts a complete, structured class:
+warm-up → peak-pose prep → main sequence → cooldown → savasana, plus teaching notes.
+The teacher previews it, regenerates as often as they like, and saves what works;
+saved sequences are private to that teacher.
+
+**Why the app is pointless without the AI:** the generation step *is* the product.
+Strip it out and what remains is an empty form and a list of rows the user would have
+had to write themselves — the app stores sequences but produces none. What the model
+supplies is the sequencing judgment: pacing a named peak pose across a given number of
+minutes, choosing the preparatory shapes that open the body for it, ordering them so
+the class builds and then safely unwinds, and adapting all of that to the level and
+style asked for. That is the reason a teacher opens the app at all.
+
 ### AI / OpenRouter
 
+- Model: `anthropic/claude-sonnet-4.5` (OpenRouter slug, set in `data/openrouter.ts`).
 - All LLM calls happen server-side only — never from a Client Component.
 - `OPENROUTER_API_KEY` must never be prefixed `NEXT_PUBLIC_`, never imported into
   client-reachable code, and must never appear in the browser.

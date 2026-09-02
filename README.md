@@ -1,109 +1,197 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+# Flow Architect
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+**An AI sequencing coach for yoga teachers.**
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+**Live app:** <https://flow-architect.vercel.app> · **Model:** `anthropic/claude-sonnet-4.5` via OpenRouter · **Repo:** <https://github.com/minhthudang-sys/flow-architect>
 
-## Features
+---
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Proxy
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+## What it does
 
-## Demo
+A yoga teacher planning tomorrow's class sets the shape of it — duration (15–120 min),
+student level, peak pose, teaching style (vinyasa / hatha / yin / restorative / power),
+plus an optional theme and free-text notes. Flow Architect drafts the whole class as
+structured stages:
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+> **Warm-up → Peak-pose prep → Main sequence → Cooldown → Savasana**, plus teaching notes.
 
-## Deploy to Vercel
+The draft appears as a preview. Nothing is saved until the teacher says so — they can
+regenerate as many times as they like, and only the version they keep is written to the
+database. Saved sequences are listed on the dashboard and readable only by their owner.
 
-Vercel deployment will guide you through creating a Supabase account and project.
+## Why the AI is the point
 
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
+The generation step *is* the product. Remove the model and what is left is an empty form
+and a list of rows the teacher would have had to write themselves — the app would store
+sequences but produce none.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
+What the model supplies is sequencing judgment: pacing a named peak pose across a given
+number of minutes, choosing the preparatory shapes that open the body for it, ordering
+them so the class builds and then safely unwinds, and adapting all of that to the level
+and style asked for. That is domain reasoning over the teacher's own parameters — not a
+general-purpose chat window with a yoga-flavoured greeting.
 
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
+Two things keep it a *specific* AI feature rather than a chatbot:
 
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
+- **A single job, with a persona.** One system prompt casts the model as an expert yoga
+  teacher and sequencing coach, and constrains it to one deliverable — a complete class,
+  paced to the requested duration, built toward the requested peak pose.
+- **A hard output contract.** The model must return JSON in a fixed shape. That output is
+  parsed and validated server-side against a Zod schema (with bounded field and array
+  sizes) *before* it is rendered or persisted. Model output is never trusted as-is.
 
-## Clone and run locally
+## How it works
 
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
+```
+Browser (Client Component)
+   │  form submit — no API key, no model access
+   ▼
+generateSequenceAction  ── 'use server' ──────────────────────────┐
+   │  1. supabase.auth.getClaims()   (its own identity check)     │
+   │  2. rate limit, 10 generations / user / minute               │
+   │  3. sequenceInputSchema.safeParse(input)                     │
+   ▼                                                              │
+data/openrouter.ts   `import 'server-only'`                       │
+   │  OPENROUTER_API_KEY read here, server-side only              │
+   ├──► https://openrouter.ai/api/v1/chat/completions             │
+   │      anthropic/claude-sonnet-4.5                             │
+   ▼                                                              │
+generatedSequenceSchema.safeParse(model output)  ◄── never trusted raw
+   │
+   ▼  preview returned to the browser — nothing persisted yet
+Browser: "Save sequence"
+   │
+   ▼
+saveSequenceAction  ── independent security boundary ─────────────┘
+   │  its OWN getClaims() call — assumes nothing from the action above
+   │  re-validates input, sequence and model string from scratch
+   │  user_id derived from the verified claim, NEVER from the payload
+   ▼
+Supabase Postgres · public.sequences
+   RLS enabled · owner-scoped policies on auth.uid() · grants to `authenticated` only
+```
 
-2. Create a Next.js app using the Supabase Starter template npx command
+**Stack:** Next.js (App Router, `cacheComponents`), React 19, Supabase (Auth + Postgres
+with RLS), OpenRouter, Zod 4, Tailwind CSS + shadcn/ui, Playwright, deployed on Vercel.
 
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
+---
 
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
+## Sprint requirements
 
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
+| # | Requirement | Status | Where to look |
+|---|---|---|---|
+| 1 | Self-chosen app with AI at its core, described in `CLAUDE.md` incl. why it is pointless without the AI | ✅ | [`CLAUDE.md`](CLAUDE.md) → *Project Rules: Flow Architect → The app* |
+| 2 | Supabase auth: sign-up, sign-in, sign-out; signed-out visitors locked out even by direct URL | ✅ | [`app/auth/`](app/auth), middleware [`proxy.ts`](proxy.ts) + [`lib/supabase/proxy.ts`](lib/supabase/proxy.ts), layout guard [`app/dashboard/layout.tsx`](app/dashboard/layout.tsx), test [`tests/auth.spec.ts`](tests/auth.spec.ts) |
+| 3 | Real OpenRouter LLM call, server-side only, key never `NEXT_PUBLIC_` | ✅ | [`data/openrouter.ts`](data/openrouter.ts) (`import 'server-only'`), called from [`app/dashboard/create/actions.ts`](app/dashboard/create/actions.ts). `grep -r OPENROUTER app components lib data tests` → one file, server-only |
+| 4 | Persistence in Supabase with RLS on every user-data table | ✅ | [`supabase/migrations/20260902091857_create_sequences.sql`](supabase/migrations/20260902091857_create_sequences.sql) — `enable row level security`, owner-scoped `select`/`insert` policies on `auth.uid()`, `grant … to authenticated` (never `anon`) |
+| 5 | Secrets only in `.env.local` (git-ignored), no service-role key anywhere client-reachable | ✅ | [`.env.example`](.env.example) (placeholders only), [`.gitignore`](.gitignore) (`.env*`). `git log --all -- .env.local` → empty. Only `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are public |
+| 6 | `ai-code-reviewer` run on at least one PR before merging, report recorded | ✅ | [PR #2](https://github.com/minhthudang-sys/flow-architect/pull/2) — `ai-code-reviewer` **and** `code-reviewer` run in parallel on the same diff (21 and 5 findings). Full report, fixes and reasoned declines in [`reflection.md`](reflection.md) |
+| 7 | `CLAUDE.md` contains the AI rules, incl. the model slug | ✅ | [`CLAUDE.md`](CLAUDE.md) → *AI / OpenRouter* and *Supabase / RLS* |
 
-3. Use `cd` to change into the app's directory
+**Not used:** RAG / embeddings. Deliberately out of scope for this app — a sequence is
+generated from parameters, not retrieved from a corpus. The design doc states exactly what
+a future retrieval layer would need rather than leaving the boundary vague.
 
-   ```bash
-   cd with-supabase-app
-   ```
+### Optional tasks completed
 
-4. Rename `.env.example` to `.env.local` and update the following:
+| Tier | Task | Where |
+|---|---|---|
+| Medium | **Deploy to a live Vercel URL** | <https://flow-architect.vercel.app>. All secrets live in the Vercel dashboard; Production and Preview values are marked Sensitive. Verified live: `GET /dashboard` signed-out returns a 307 to `/auth/login`, and the CSP / `X-Frame-Options` / `X-Content-Type-Options` headers are served in production |
+| Medium | **Playwright tests for the AI feature** | Happy path against the **real** OpenRouter API ([`tests/sequence-generation.real.spec.ts`](tests/sequence-generation.real.spec.ts), `npm run test:real-ai`) and signed-out lockout on a protected route ([`tests/auth.spec.ts`](tests/auth.spec.ts)). Plus a cross-user privacy test ([`tests/privacy.spec.ts`](tests/privacy.spec.ts)) proving one user cannot open another's sequence by direct URL |
+| Easy | **Model display** | [PR #5](https://github.com/minhthudang-sys/flow-architect/pull/5) — the model that actually served each generation (read from OpenRouter's own `body.model`, so it survives provider-side routing) is shown on the unsaved preview and the saved detail page, formatted by [`lib/format-model.ts`](lib/format-model.ts): `anthropic/claude-sonnet-4.5` → *Claude Sonnet 4.5 · Anthropic* |
+| Easy | **OpenRouter privacy settings** | A deliberate decision, recorded below |
 
-  ```env
-  NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[INSERT SUPABASE PROJECT API PUBLISHABLE OR ANON KEY]
-  ```
-  > [!NOTE]
-  > This example uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which refers to Supabase's new **publishable** key format.
-  > Both legacy **anon** keys and new **publishable** keys can be used with this variable name during the transition period. Supabase's dashboard may show `NEXT_PUBLIC_SUPABASE_ANON_KEY`; its value can be used in this example.
-  > See the [full announcement](https://github.com/orgs/supabase/discussions/29260) for more information.
+Additional hardening beyond the brief, driven by three security-scanner agents run against
+the merged `master`: open-redirect fix in the OTP-confirm handler, per-user rate limiting on
+the billed AI call, CSP / `X-Frame-Options` / `X-Content-Type-Options` headers, UUID
+validation on the route param, and bounded sizes on every AI-generated field. Documented in
+[`reflection.md`](reflection.md).
 
-  Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
+**Not attempted:** streaming responses, usage/cost indicator, user-selectable model,
+agentic RAG, multimodal input, shareable public outputs.
 
-5. You can now run the Next.js local development server:
+### OpenRouter privacy decision
 
-   ```bash
-   npm run dev
-   ```
+Reviewed at *openrouter.ai → Settings → Privacy* and settled deliberately rather than
+left at whatever the account happened to hold:
 
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
+| Setting | State | Why |
+|---|---|---|
+| Paid endpoints that train on request data | **Off** | This app pins `anthropic/claude-sonnet-4.5`, a paid endpoint — so no Flow Architect request can be used for provider training |
+| Free endpoints that publish prompts | **Off** | Prompts carry the teacher's own class notes; none of it should reach a public dataset |
+| Free endpoints that train on request data | On | Left as-is: it only governs `:free` model slugs, which this app never requests |
+| 1% data discount in workspaces | **Off** | Not worth trading inputs and outputs for credit on a project that handles other people's notes |
+| Zero Data Retention | **Not enabled** | Considered seriously, because *Additional instructions* can carry health details about a teacher's students — "one student is pregnant" is literally the field's placeholder. What actually governs reuse is the training and publishing toggles, and both are off; ZDR on top of that would restrict provider routing for a course project. This is the setting to revisit first if the app ever handled real student data at scale |
 
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
+---
 
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
+## Running it locally
 
-## Feedback and issues
+**Prerequisites:** Node 20+, a Supabase project, an OpenRouter API key.
 
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
+```bash
+npm install
+cp .env.example .env.local     # then fill in the three values below
+npm run dev                    # http://localhost:3000
+```
 
-## More Supabase examples
+`.env.local` (git-ignored — never commit it):
 
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-or-anon-key>
+OPENROUTER_API_KEY=<server-only, never NEXT_PUBLIC_>
+```
+
+Apply the database schema by running the two files in
+[`supabase/migrations/`](supabase/migrations) in order against your project (SQL editor or
+`supabase db push`). They create `public.sequences`, enable RLS, add the owner-scoped
+policies and grants, and add the `(user_id, created_at)` index and cascade delete.
+
+Sign-up assumes **email confirmation is disabled** in the project's Auth settings, so a new
+account is usable immediately. With confirmation enabled, confirm via the emailed link
+before signing in (and the E2E specs would need a pre-seeded confirmed user instead).
+
+## Tests
+
+```bash
+npm run test          # 6 tests / 4 spec files, mocked AI — fast, free, deterministic
+npm run test:real-ai  # 1 spec, real billed OpenRouter call (~46s)
+npm run build         # also enforces the cacheComponents constraints `next dev` does not
+npx tsc --noEmit
+npm run lint
+```
+
+The default suite runs with `OPENROUTER_TEST_MODE=1`, a **server-only** environment
+variable that swaps `data/openrouter.ts` for a deterministic fixture. It is set only by the
+Playwright runner, is absent from `.env.example`, and is never set in Vercel Production or
+Preview — there is no header, cookie or query-param path to it, so it is not a
+production-reachable bypass. `npm run test:real-ai` runs on its own config with the flag
+deliberately unset, so it is the only test that can catch a genuine OpenRouter integration
+break — which it has.
+
+## Repo map
+
+```
+app/dashboard/create/actions.ts   the two Server Actions (generate, save)
+app/dashboard/                    dashboard, create, sequences list + detail
+data/openrouter.ts                server-only OpenRouter call + response validation
+data/sequences.ts                 server-only Supabase data access
+lib/schemas/sequence.ts           shared Zod schemas (input + generated sequence)
+lib/format-model.ts               OpenRouter slug → readable model name
+lib/rate-limit.ts                 in-memory sliding window on the billed AI call
+lib/supabase/                     browser / server clients + session middleware
+supabase/migrations/              schema, RLS policies, grants, index
+tests/                            Playwright specs (auth, generation, privacy, real-AI)
+docs/superpowers/                 design spec and implementation plan
+```
+
+## Documentation
+
+- [`reflection.md`](reflection.md) — technical retrospective: process, the whole-branch and
+  dual-agent code reviews, every finding fixed or declined with evidence, and the post-merge
+  security audit.
+- [`docs/superpowers/specs/2026-09-02-flow-architect-design.md`](docs/superpowers/specs/2026-09-02-flow-architect-design.md) — architecture design, decisions and rejected alternatives.
+- [`docs/superpowers/plans/2026-09-02-flow-architect-mvp.md`](docs/superpowers/plans/2026-09-02-flow-architect-mvp.md) — the 9-task implementation plan.
+
+Built from the [Next.js + Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase); auth flows are reused from it largely unmodified.
