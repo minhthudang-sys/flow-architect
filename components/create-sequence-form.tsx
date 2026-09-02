@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { sequenceInputSchema, type SequenceInput, type GeneratedSequence } from '@/lib/schemas/sequence'
 import { generateSequenceAction, saveSequenceAction } from '@/app/dashboard/create/actions'
 import { SequenceDisplay } from '@/components/sequence-display'
+import { formatModelSlug } from '@/lib/format-model'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -220,7 +221,10 @@ export function CreateSequenceForm() {
         <section className="mt-16 border-t pt-10">
           <div className="mb-8 flex items-baseline justify-between gap-4">
             <h2 className="eyebrow">Preview</h2>
-            <Badge variant="outline">Not saved</Badge>
+            <div className="flex items-baseline gap-4">
+              <span className="eyebrow">{formatModelSlug(preview.model)}</span>
+              <Badge variant="outline">Not saved</Badge>
+            </div>
           </div>
           <SequenceDisplay sequence={preview.sequence} />
           <Button className="mt-12" onClick={onSave} disabled={pending}>
