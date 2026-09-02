@@ -354,8 +354,14 @@ export default defineConfig({
 // tests/helpers/test-user.ts
 import type { Page } from '@playwright/test'
 
+// `example.com` is an RFC 2606 reserved domain that this Supabase project's
+// signup validation rejects outright (confirmed against the real project:
+// `400 email_address_invalid`). `gmail.com` is confirmed to pass domain
+// validation; the local part is unrelated to any real person's address, so
+// nothing gets delivered to a real inbox even if email confirmation is ever
+// re-enabled for this project.
 export function uniqueTestEmail(prefix: string): string {
-  return `${prefix}+${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
+  return `flow-architect-e2e+${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}@gmail.com`
 }
 
 // Shared by every spec that needs a logged-in user (auth, generation,
@@ -373,7 +379,9 @@ export async function signUpAndLogIn(page: Page, email: string, password: string
   await page.goto('/auth/login')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
+  // The real login-form component's submit button reads "Login" (one word,
+  // components/login-form.tsx:93) — not "Log in" or "Sign in".
+  await page.getByRole('button', { name: /login/i }).click()
 }
 ```
 
