@@ -10,6 +10,10 @@ test('generate, preview, regenerate, save', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Preview' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Warm-up' })).toBeVisible()
+  // Which model produced the preview is shown alongside it. Under
+  // OPENROUTER_TEST_MODE the DAL reports `test-mode`, so this asserts the
+  // formatted slug renders, not which model happens to be configured.
+  await expect(page.getByText('Test Mode')).toBeVisible()
 
   // Regenerate replaces the preview, does not navigate or persist yet
   await page.getByRole('button', { name: 'Regenerate' }).click()
