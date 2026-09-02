@@ -31,6 +31,15 @@ Design decisions and their rationale:
 - **`OPENROUTER_TEST_MODE` is a server-only environment variable, absent from `.env.example`, never set in Vercel Production/Preview.** Rejected alternative: a request header/query param toggle, which would be client-triggerable in production.
 - **RAG explicitly out of scope**, with the spec stating the exact requirements a future retrieval layer would need (embedding model, vector column, retrieval step) rather than leaving the boundary undefined.
 
+## Playwright coverage for the AI feature
+
+Two of the five spec files exercise the AI feature specifically, deliberately split by whether the AI call is mocked or real:
+
+- **Happy path, real API — `tests/sequence-generation.real.spec.ts`** (Task 9). Signs in, submits real input (a peak pose), clicks Generate, and makes a genuine, non-mocked call through `generateSequenceAction` → `data/openrouter.ts` → the live OpenRouter API. Asserts the rendered structure — the preview title plus all five section headings (Warm-up, Peak pose prep, Main sequence, Cooldown, Savasana) — never specific wording, since model output is non-deterministic. Includes a negative assertion (`toHaveCount(0)` on the mock's known `notes` string) added during the final-review fix wave, so the test cannot silently pass against the deterministic seam if the mock/real isolation ever regresses. Runs on its own config (`npm run test:real-ai`), excluded from the default `npm run test` run since it makes a real, billed API call.
+- **Signed-out lockout — `tests/auth.spec.ts`**, `'signed-out user is redirected away from /dashboard'`. Navigates directly to `/dashboard` — the entry point to the whole AI feature — with no session, and asserts the result is a redirect to `/auth/login`, never a rendered page or any data. Exercises the same middleware (`proxy.ts`/`updateSession`) and layout-level `getClaims()` check that gate every route under the AI feature, without needing to reach the AI call itself to prove the lockout holds.
+
+Everything else touching the AI feature — form validation, generate/regenerate/save, list/detail rendering — runs mocked (`OPENROUTER_TEST_MODE=1`, in `tests/sequence-generation.spec.ts`), deliberately kept separate from the real-API path so each suite does the job the other can't: the mocked suite exercises every code path cheaply and repeatably on every run; the real test is the only one that can catch an actual OpenRouter integration break, which it did — four times, see Task 9 below.
+
 ## Task-by-task findings
 
 **Task 1 — Database schema (RLS + grants).** Verified current Supabase behavior via `WebFetch` before writing the migration (per the `supabase` skill's "changes frequently, verify against current docs" principle) rather than relying on training data. Found a 2026-04-28 platform change: RLS alone no longer exposes a table to the Data API; an explicit `grant select, insert on ... to authenticated` is also required, or every request returns `42501` regardless of policy. Verified the resulting posture against the live database: anonymous `SELECT` → `[]`; anonymous `INSERT` → `42501` RLS violation.
