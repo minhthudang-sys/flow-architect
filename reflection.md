@@ -72,9 +72,35 @@ All fixed in one dispatch (per the skill's "one fix subagent with the complete f
 - Task-scoped review does not imply whole-branch correctness by composition. The build failure and the UI-unreachability finding both existed throughout the task loop, undetected, because no individual task owned end-to-end deployability or feature reachability as a check — only the final whole-branch pass covered either.
 - `tests/privacy.spec.ts`'s original assertion did not distinguish "privacy enforced correctly" from "page broken for all users" as failure modes with the same passing signature. The final review's re-review step required tracing the actual code path (`getSequence`'s `.eq('user_id', ...)` filter, `notFound()`'s single branch) to confirm the assertion's failure mode was tied to the real property being tested, not just its presence.
 
+## Post-merge security audit
+
+Three purpose-built scanner subagents were created during the original planning phase (`.claude/agents/supabase-security-scanner.md`, `nextjs-security-scanner.md`, `vercel-security-scanner.md`) but never dispatched during the 9-task implementation itself. Ran all three against the merged `master` afterward.
+
+| Agent | Scope | Result |
+|---|---|---|
+| `supabase-security-scanner` | RLS coverage, policy gaps, `service_role` exposure, storage buckets, client-trusted policies | 0 Critical/High. 1 Medium: no update/delete RLS policies exist — expected, the app performs neither operation; noted as a forward-looking reminder if that changes. |
+| `nextjs-security-scanner` | `NEXT_PUBLIC_` secret exposure, full DB records passed to Client Components, unprotected Server Actions/route handlers, missing ownership checks, scattered data-access logic | 0 Critical/High. 3 Medium, 3 Low (below). |
+| `vercel-security-scanner` | Environment variable scoping/Sensitive marking, Deployment Protection, security headers, git history secret scan | 3 Critical (see explanation below), 1 High (unverifiable via available tooling), 2 High/Medium (missing headers), rest clean. |
+
+**Findings and fixes:**
+
+- **Open redirect** in `app/auth/confirm/route.ts` (Medium, `nextjs-security-scanner`) — pre-existing starter-template code, not written during this build, but present in the repo and exploitable: the OTP-confirm handler's `next` query param was passed straight into `redirect()` with no same-origin check. Fixed: reject any `next` value that isn't a relative path starting with a single `/`.
+- **No rate limiting on `generateSequenceAction`** (Medium, `nextjs-security-scanner`) — any authenticated user could loop the action to run unlimited billed OpenRouter completions. Fixed: added `lib/rate-limit.ts`, an in-memory sliding-window limiter (10 calls/user/minute), explicitly documented as best-effort and non-distributed rather than overstated as a production-grade fix.
+- **DAL trusts its `userId` argument with no enforced contract** (Medium, `nextjs-security-scanner`) — `getSequence`/`listSequences` accept `userId` without re-deriving it themselves; currently safe (every call site passes a verified value) but undocumented. Fixed via explicit doc comments stating the contract, rather than refactoring the DAL to call `getClaims()` internally — the latter would contradict the deliberate no-shared-helper, defense-in-depth pattern already established and reviewed earlier in this build (see Task 6 and the final whole-branch review).
+- **`[id]` route param not explicitly validated** (Low, `nextjs-security-scanner`) — worked by accident via a Postgres cast error on malformed input. Fixed: explicit `z.string().uuid()` check before querying.
+- **Vestigial `/login` path check** in `lib/supabase/proxy.ts` (Low, `nextjs-security-scanner`) — dead code; the real login route is `/auth/login`. Removed.
+- **Missing `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options` headers** (High/Medium, `vercel-security-scanner`) — no task in the original plan added these. Fixed via `next.config.ts`'s `headers()`.
+- **3 "Critical" findings on Development-scoped Supabase secrets being Non-sensitive** (`vercel-security-scanner`) — not a fixable bug: Vercel does not allow the Development scope to be marked Sensitive at all (a platform constraint needed for local `vercel env pull`), and Production/Preview were already correctly Sensitive. The scanner's underlying point stands as a design tradeoff rather than an oversight: this project uses one Supabase database across all three Vercel environments, so Development's plaintext-visible secrets do carry real weight — not something to remediate via a flag, but worth being aware of.
+- **Deployment Protection status could not be verified** (High) — the scanner's MCP tools returned empty/404 for this project, and neither the scanner nor a follow-up check with the Vercel CLI could reach the setting through available tooling. Left as an open item requiring a manual dashboard check.
+
+**Verification caught a real process gap along the way:** the first post-fix test run showed 2 failures. Root cause: Playwright's `reuseExistingServer` had attached to a dev server left running from earlier manual testing, which predated all six fixes — not a regression from the changes themselves. Killing the stale process and re-running against a fresh server passed 6/6. Confirmed the headers were actually served by starting a real `npm run start` production server and checking with `curl` directly, rather than trusting the dev-server-based test run alone.
+
+All six code-level fixes verified: `npx tsc --noEmit` clean, `npm run build` succeeds, `npm run test` 6/6 passing, headers confirmed present via `curl` against a production server. Committed directly to `master` (`e00f29e`) as a follow-up hardening pass, not re-run through the full subagent-driven-development task loop — the fixes were small, independently verifiable, and did not touch the security-critical Server Action boundary logic itself.
+
 ## Final state
 
-- 9/9 tasks complete, each independently reviewed.
+- 9/9 original plan tasks complete, each independently reviewed.
 - Final whole-branch review: 15 findings (1 Critical, 5 Important, 9 Minor), fixed in one wave, scoped re-review confirmed 13/13 actionable findings ADDRESSED with no new Critical/Important breakage.
+- Post-merge security audit (3 scanner agents): 6 additional code-level findings fixed and verified; 1 finding not fixable (Vercel platform constraint, explained above); 1 finding left open pending manual dashboard verification.
 - Verified on the merged result (separate `npm install`, clean checkout): `npm run build` succeeds, `npx tsc --noEmit` clean, `npm run test` 6/6 passing, `npm run test:real-ai` passing against the live OpenRouter API.
-- Merged to `master` via [PR #1](https://github.com/minhthudang-sys/flow-architect/pull/1).
+- Merged to `master` via [PR #1](https://github.com/minhthudang-sys/flow-architect/pull/1); security hardening follow-up in commit `e00f29e`.
