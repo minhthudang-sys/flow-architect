@@ -271,7 +271,7 @@ export async function generateSequence(
 
   let raw: unknown
   try {
-    raw = JSON.parse(content)
+    raw = JSON.parse(stripMarkdownFences(content))
   } catch {
     throw new Error('OpenRouter response was not valid JSON')
   }
@@ -281,9 +281,20 @@ export async function generateSequence(
 
   return { sequence: parsed.data, model }
 }
+
+// Anthropic models routed through OpenRouter (confirmed here via Amazon
+// Bedrock) do not reliably honor response_format: { type: 'json_object' }
+// or an explicit "no markdown fences" prompt instruction — they still
+// sometimes wrap the JSON in a ```json ... ``` code fence. Strip one if
+// present; otherwise return the text unchanged.
+function stripMarkdownFences(text: string): string {
+  const trimmed = text.trim()
+  const match = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/)
+  return match ? match[1] : trimmed
+}
 ```
 
-> The model slug `anthropic/claude-sonnet-4.5` is a reasonable current default, not a verified-today catalog lookup — confirm it (or swap it) against OpenRouter's live model list before relying on it in production.
+> The model slug `anthropic/claude-sonnet-4.5` was confirmed live and working during Task 9 (real 200 response, routed via Amazon Bedrock, ~$0.027/call) — no change needed there. The actual real-world issue found was the markdown-fence-wrapping above, fixed by `stripMarkdownFences`.
 
 - [ ] **Step 3: Verify test-mode path with a throwaway script**
 
