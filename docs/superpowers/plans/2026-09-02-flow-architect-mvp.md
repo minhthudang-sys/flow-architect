@@ -914,7 +914,9 @@ test('generate, preview, regenerate, save', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Save sequence' }).click()
   await expect(page).toHaveURL(/dashboard\/sequences\/[a-f0-9-]+$/)
-  await expect(page.getByText('Your sequence')).toBeVisible()
+  // Deliberately stops here — the detail page's rendered content is Task
+  // 7's deliverable (app/dashboard/sequences/[id]/page.tsx doesn't exist
+  // yet); Task 7 asserts on it in its own extension of this test.
 })
 ```
 
@@ -1001,11 +1003,16 @@ export default async function SequencePage({ params }: { params: Promise<{ id: s
 }
 ```
 
-- [ ] **Step 3: Extend the existing spec to cover the list page**
+- [ ] **Step 3: Extend the existing spec to cover the detail and list pages**
 
-Add to `tests/sequence-generation.spec.ts`, appended to the existing `'generate, preview, regenerate, save'` test right after the save assertion:
+Add to `tests/sequence-generation.spec.ts`, appended to the existing `'generate, preview, regenerate, save'` test right after the save/URL-match assertion (the browser is already sitting on `/dashboard/sequences/[id]` at this point — Task 6's test deliberately stopped there since this page didn't exist yet):
 
 ```ts
+  // This page is this task's deliverable — Task 6's test stopped short of
+  // asserting its content since it didn't exist yet.
+  await expect(page.getByText('Your sequence')).toBeVisible()
+  await expect(page.getByText('Warm-up')).toBeVisible()
+
   await page.goto('/dashboard/sequences')
   await expect(page.getByText('Crow', { exact: false })).toBeVisible()
 ```
