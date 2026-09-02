@@ -67,7 +67,7 @@ export async function generateSequence(
 
   let raw: unknown
   try {
-    raw = JSON.parse(content)
+    raw = JSON.parse(stripMarkdownFences(content))
   } catch {
     throw new Error('OpenRouter response was not valid JSON')
   }
@@ -76,4 +76,15 @@ export async function generateSequence(
   if (!parsed.success) throw new Error('OpenRouter response failed schema validation')
 
   return { sequence: parsed.data, model }
+}
+
+// Anthropic models routed through OpenRouter (confirmed here via Amazon
+// Bedrock) do not reliably honor response_format: { type: 'json_object' }
+// or an explicit "no markdown fences" prompt instruction — they still
+// sometimes wrap the JSON in a ```json ... ``` code fence. Strip one if
+// present; otherwise return the text unchanged.
+function stripMarkdownFences(text: string): string {
+  const trimmed = text.trim()
+  const match = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/)
+  return match ? match[1] : trimmed
 }
