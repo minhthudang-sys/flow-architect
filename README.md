@@ -19,6 +19,10 @@ The draft appears as a preview. Nothing is saved until the teacher says so — t
 regenerate as many times as they like, and only the version they keep is written to the
 database. Saved sequences are listed on the dashboard and readable only by their owner.
 
+![The Create screen: class parameters on the form, and the generated class below it — warm-up and peak-pose prep stages, labelled with the model that produced them and marked "Not saved" until the teacher keeps it.](docs/screenshots/create-sequence-preview.png)
+
+*A real generation: `anthropic/claude-sonnet-4.5` sequencing a 60-minute beginner vinyasa class toward Half Moon, themed "steadiness through transition".*
+
 ## Why the AI is the point
 
 The generation step *is* the product. Remove the model and what is left is an empty form
@@ -193,5 +197,10 @@ docs/superpowers/                 design spec and implementation plan
   security audit.
 - [`docs/superpowers/specs/2026-09-02-flow-architect-design.md`](docs/superpowers/specs/2026-09-02-flow-architect-design.md) — architecture design, decisions and rejected alternatives.
 - [`docs/superpowers/plans/2026-09-02-flow-architect-mvp.md`](docs/superpowers/plans/2026-09-02-flow-architect-mvp.md) — the 9-task implementation plan.
+- [`docs/references/`](docs/references) — cited external references, each with its source
+  URL at the top: [Supabase RLS and table grants](docs/references/supabase-rls-and-grants.md)
+  (why the migration issues an explicit `grant` alongside the policies) and
+  [OpenRouter structured outputs](docs/references/openrouter-structured-outputs.md)
+  (why the response is stripped of markdown fences and schema-validated rather than trusted).
 
 Built from the [Next.js + Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase); auth flows are reused from it largely unmodified.
