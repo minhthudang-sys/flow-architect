@@ -1,0 +1,65 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { sequenceInputSchema, generatedSequenceSchema, type GeneratedSequence, type SequenceInput } from '@/lib/schemas/sequence'
+import { generateSequence } from '@/data/openrouter'
+import { saveSequence } from '@/data/sequences'
+
+export type ActionResult<T> =
+  | ({ ok: true } & T)
+  | { ok: false; error: 'unauthorized' | 'invalid_input' | 'invalid_sequence' | 'generation_failed' | 'save_failed' }
+
+export async function generateSequenceAction(
+  rawInput: unknown
+): Promise<ActionResult<{ input: SequenceInput; sequence: GeneratedSequence; model: string }>> {
+  const supabase = await createClient()
+  const { data: claims, error: authError } = await supabase.auth.getClaims()
+  if (authError || !claims) return { ok: false, error: 'unauthorized' }
+
+  const parsedInput = sequenceInputSchema.safeParse(rawInput)
+  if (!parsedInput.success) return { ok: false, error: 'invalid_input' }
+
+  let sequence: GeneratedSequence
+  let model: string
+  try {
+    const result = await generateSequence(parsedInput.data)
+    sequence = result.sequence
+    model = result.model
+  } catch {
+    return { ok: false, error: 'generation_failed' }
+  }
+
+  const parsedSequence = generatedSequenceSchema.safeParse(sequence)
+  if (!parsedSequence.success) return { ok: false, error: 'invalid_sequence' }
+
+  return { ok: true, input: parsedInput.data, sequence: parsedSequence.data, model }
+}
+
+export async function saveSequenceAction(
+  rawInput: unknown,
+  rawSequence: unknown,
+  rawModel: unknown
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = await createClient()
+  const { data: claims, error: authError } = await supabase.auth.getClaims()
+  if (authError || !claims) return { ok: false, error: 'unauthorized' }
+
+  const parsedInput = sequenceInputSchema.safeParse(rawInput)
+  if (!parsedInput.success) return { ok: false, error: 'invalid_input' }
+
+  const parsedSequence = generatedSequenceSchema.safeParse(rawSequence)
+  if (!parsedSequence.success) return { ok: false, error: 'invalid_sequence' }
+
+  if (typeof rawModel !== 'string' || rawModel.trim().length === 0) {
+    return { ok: false, error: 'invalid_sequence' }
+  }
+
+  const userId = claims.claims.sub as string // user_id NEVER read from the client payload
+
+  try {
+    const { id } = await saveSequence(userId, parsedInput.data, parsedSequence.data, rawModel)
+    return { ok: true, id }
+  } catch {
+    return { ok: false, error: 'save_failed' }
+  }
+}
