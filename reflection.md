@@ -113,3 +113,40 @@ All six code-level fixes verified: `npx tsc --noEmit` clean, `npm run build` suc
 - Post-merge security audit (3 scanner agents): 6 additional code-level findings fixed and verified; 1 finding not fixable (Vercel platform constraint, explained above); 1 finding left open pending manual dashboard verification.
 - Verified on the merged result (separate `npm install`, clean checkout): `npm run build` succeeds, `npx tsc --noEmit` clean, `npm run test` 6/6 passing, `npm run test:real-ai` passing against the live OpenRouter API.
 - Merged to `master` via [PR #1](https://github.com/minhthudang-sys/flow-architect/pull/1); security hardening follow-up in commit `e00f29e`.
+
+## Later phase: visual redesign, reviewed by two agents ([PR #2](https://github.com/minhthudang-sys/flow-architect/pull/2))
+
+A separate workstream after the MVP: a visual/UX redesign replacing the stock shadcn neutral theme with a design system derived from supplied visual references (new tokens, a display serif, restyled shadcn primitives, four new components, rewritten dashboard/create/sequences pages). Verification before review was `tsc --noEmit` clean, `eslint` clean, `npm test` 6/6, plus manual screenshots of every screen in light and dark mode — i.e. everything the MVP loop would have called done.
+
+Two review agents were dispatched against the same diff, in parallel, with the same brief:
+
+| Agent | Findings | Unique catches |
+|---|---|---|
+| `code-reviewer` | 5 (1 High, 1 Medium, 3 Low) | Placeholder contrast regression (`muted-foreground/70`) — measured 2.64:1 light / 3.81:1 dark, both failing WCAG AA. |
+| `ai-code-reviewer` | 21 (2 Critical, 9 Warning, 10 Suggestion) | Stale assertion in the real-AI spec; both empty states rendering the wrong glyph; `rest` keyword swallowing `restorative`; focus ring at 1.75:1 on the selected segment. |
+
+Both independently identified the same High/Critical issue — a broken label association — and both flagged the orphaned `select.tsx`, the duplicated page-header markup, and the unbounded `listSequences` query. Neither was a superset of the other: each caught real defects the other missed, which is the argument for running both rather than picking one.
+
+**Fixed:**
+
+- **Segmented controls had no accessible name.** Replacing shadcn `Select` with a Radix `RadioGroup`-based `SegmentedControl` silently broke labelling: `FormControl` pairs `<label htmlFor>` with an `id` on the control, which only associates for *labelable* elements. `SelectTrigger` rendered a `<button>` (labelable); `RadioGroup.Root` renders `<div role="radiogroup">` (not). Confirmed against the Radix source, not inferred. Fixed with `aria-labelledby`, verified by `getByRole('radiogroup', { name: 'Student level' })` resolving where it previously matched nothing.
+- **Two contrast failures.** Placeholders at 2.64:1; the focus ring on a checked segment at 1.75:1 against its own `primary` fill — and because Radix uses roving tabindex, the checked item is exactly where a keyboard user lands, so this was the common case rather than an edge case. Also darkened `--muted-foreground` 44% → 40%: at 44% it cleared AA by 0.02 (4.52:1) while being used at 11px.
+- **A stale assertion in `tests/sequence-generation.real.spec.ts`**, still expecting a deleted `CardTitle`. `playwright.config.ts` sets `testIgnore: ['**/*.real.spec.ts']`, so the 6/6 green suite never executed this file; `npm run test:real-ai` would have failed on its first assertion.
+- **Both empty states rendered the wrong glyph.** They passed `PoseGlyph text="breath"`, but an earlier fix in this same session had narrowed the `breath` keyword family to named practices (`pranayama`, `ujjayi`) — so `"breath"` matched nothing and fell through to the neutral mark. Fixed with an explicit `category` prop.
+- **The `rest` family matched a bare `"rest"`**, which also matches `"restorative"` — one of the app's five teaching styles — masking the actual shape of every restorative pose.
+- Restored `aria-invalid` styling dropped from `Textarea`; consolidated `.eyebrow`/`.page-title` to single definitions; typed the option lists against the Zod enums; corrected `paper-grain`'s `z-index` (a positioned element at `0` paints *above* non-positioned content, inverting the intent).
+
+**Declined, with evidence:**
+
+- **`export const instant = false` on the dashboard page is not redundant.** The reviewer cited the Next.js docs' statement that the highest `false` in the tree governs, and `app/dashboard/layout.tsx` already has one. Contradicted by observation: the dev log emitted the `/dashboard` warning *while* the layout flag was in place, and stopped only once the flag was added to the page.
+- **`Textarea` did not lose auto-grow.** `field-sizing-content` is a Tailwind v4 utility; this project is on v3.4.1, where it generates no CSS — it was an inert class. The `aria-invalid` half of the same finding was real and was fixed.
+- **No `PageHeader` component.** Both agents flagged the repeated header markup, but the four instances carry different responsibilities (hero with CTAs, two plain headers, a detail header with back-link and chips); unifying them meant either changing the approved visual hierarchy or a props-heavy component. The actual duplication — a five-utility class string — was removed via a `.page-title` class, with no visual change.
+- The two agents **disagreed on `pose-glyph.tsx`**: `code-reviewer` judged the keyword classifier appropriately scoped for a stated need; `ai-code-reviewer` called it over-built at 162 lines for `aria-hidden` decoration. Kept, since line-art pose marks were an explicit product decision, but its two real bugs were fixed.
+
+## Observations from the redesign phase
+
+- **A green test suite certified a file the suite never ran.** `testIgnore` silently excluded the real-AI spec, so "6/6 passing" carried no information about it. Deleting a user-visible string is a repo-wide `grep` obligation, not something a passing run can attest to.
+- **The whole class of defect here is invisible to the existing verification stack.** `tsc`, `eslint`, and Playwright all passed while two WCAG failures and a broken label association shipped. Contrast needed explicit computation; the labelling needed reading the Radix source to learn which element it renders. No amount of re-running the existing checks would have surfaced any of them.
+- **"Styling-only" was not styling-only.** Restyling shared primitives (`Label`, `CardTitle`, `Textarea`) changed the rendering and behaviour of files that never appear in the diff — every auth form inherited an 11px uppercase grey label without being touched. A diff-scoped review is structurally blind to this; both agents caught it only by reasoning outward from the primitive to its callers.
+- **Fixing a classifier without checking its call sites created a new bug.** Narrowing the `breath` keywords correctly fixed the sequence list and simultaneously broke both empty states, which passed the now-unmatched literal `"breath"`. The fix and the regression were in the same session, minutes apart.
+- **Two of the reviewers' findings did not survive verification** (the `instant` claim, the `field-sizing-content` claim). Both were plausible and one cited documentation. Checking each against the source or the observed logs before acting was what separated the real findings from the confident-sounding ones.

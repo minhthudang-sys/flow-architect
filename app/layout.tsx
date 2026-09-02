@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Geist, Newsreader } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 
@@ -9,14 +9,22 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "Next.js and Supabase Starter Kit",
-  description: "The fastest way to build apps with Next.js and Supabase",
+  title: "Flow Architect",
+  description: "A sequencing tool for yoga teachers.",
 };
 
 const geistSans = Geist({
-  variable: "--font-geist-sans",
+  variable: "--font-sans",
   display: "swap",
   subsets: ["latin"],
+});
+
+// Display face — used only for the wordmark and page-opening headlines.
+const newsreader = Newsreader({
+  variable: "--font-serif",
+  display: "swap",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
 });
 
 export default function RootLayout({
@@ -26,7 +34,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.className} antialiased`}>
+      <body
+        className={`${geistSans.variable} ${newsreader.variable} paper-grain font-sans antialiased`}
+      >
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

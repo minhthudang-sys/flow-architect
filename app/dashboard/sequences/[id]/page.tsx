@@ -1,8 +1,11 @@
+import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
+import { ArrowLeft } from 'lucide-react'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { getSequence } from '@/data/sequences'
 import { SequenceDisplay } from '@/components/sequence-display'
+import { Badge } from '@/components/ui/badge'
 
 const idSchema = z.string().uuid()
 
@@ -19,9 +22,34 @@ export default async function SequencePage({ params }: { params: Promise<{ id: s
   if (!sequence) notFound() // also the non-owner case — RLS returns no row either way
 
   return (
-    <div className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-semibold mb-6">{sequence.peakPose}</h1>
-      <SequenceDisplay sequence={sequence.generatedSequence} />
+    <div>
+      <Link
+        href="/dashboard/sequences"
+        className="eyebrow inline-flex items-center gap-2 transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+        Sequences
+      </Link>
+
+      <header className="mt-6 border-b pb-8">
+        <h1 className="page-title">
+          {sequence.peakPose}
+        </h1>
+        {sequence.theme && (
+          <p className="mt-4 max-w-prose leading-relaxed text-muted-foreground">
+            {sequence.theme}
+          </p>
+        )}
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Badge variant="outline">{sequence.durationMinutes} min</Badge>
+          <Badge variant="outline">{sequence.studentLevel}</Badge>
+          <Badge variant="outline">{sequence.teachingStyle}</Badge>
+        </div>
+      </header>
+
+      <div className="mt-12">
+        <SequenceDisplay sequence={sequence.generatedSequence} />
+      </div>
     </div>
   )
 }

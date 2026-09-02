@@ -9,7 +9,7 @@ test('sign up shows the confirmation screen', async ({ page }) => {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
+  await page.getByRole('button', { name: /create account/i }).click()
   await expect(page).toHaveURL(/sign-up-success/)
 })
 

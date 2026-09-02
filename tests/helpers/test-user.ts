@@ -20,7 +20,7 @@ export async function signUpAndLogIn(page: Page, email: string, password: string
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
+  await page.getByRole('button', { name: /create account/i }).click()
   // The sign-up handler is async; without waiting for it to actually land,
   // an immediate goto('/auth/login') below can race it and log in against
   // a not-yet-created account, failing with "Invalid login credentials".
@@ -29,7 +29,6 @@ export async function signUpAndLogIn(page: Page, email: string, password: string
   await page.goto('/auth/login')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
-  // The real login-form component's submit button reads "Login" (one word,
-  // components/login-form.tsx:93) — not "Log in" or "Sign in".
-  await page.getByRole('button', { name: /login/i }).click()
+  // The real login-form component's submit button reads "Sign in".
+  await page.getByRole('button', { name: /sign in/i }).click()
 }
