@@ -28,7 +28,7 @@
 - Repo linked to Vercel project `team-minh/flow-architect`.
 - Supabase provisioned via Vercel Marketplace (project ref `vidledjnntsadvnrhawh`). `.env.local` has real `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (already match what `lib/supabase/client.ts`/`server.ts` expect — no code changes needed there) plus Postgres/service-role credentials.
 - `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET`, `POSTGRES_PASSWORD`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL` are marked **Sensitive** in Production/Preview (Development stays non-sensitive — a Vercel platform requirement for local `env pull`).
-- Still needed before Task 1: a **Supabase personal access token** (human step — go to https://supabase.com/dashboard/account/tokens, generate one, `export SUPABASE_ACCESS_TOKEN=sbp_...` locally) so the Supabase CLI can run non-interactively. Don't use `supabase login`'s browser flow for this project — the access token is scriptable and works the same for every subsequent CLI command.
+- Supabase CLI is authenticated via `npx supabase login` (human completed the browser flow themselves) — this stores a credential globally (outside any repo/worktree), so every subsequent `supabase` CLI invocation on this machine, from any directory, picks it up automatically. No `SUPABASE_ACCESS_TOKEN` export needed.
 
 ---
 
@@ -40,10 +40,11 @@
 **Interfaces:**
 - Produces: table `public.sequences(id, user_id, duration_minutes, student_level, peak_pose, theme, teaching_style, additional_instructions, generated_sequence, model, created_at)`, readable/insertable only by its owner.
 
-- [ ] **Step 1: Set the access token and link the project**
+- [ ] **Step 1: Link the project**
+
+CLI auth is already configured (global `supabase login` credential — no env var needed):
 
 ```bash
-export SUPABASE_ACCESS_TOKEN=sbp_...   # from https://supabase.com/dashboard/account/tokens
 npx supabase@latest link --project-ref vidledjnntsadvnrhawh
 ```
 Expected: `Finished supabase link.`
