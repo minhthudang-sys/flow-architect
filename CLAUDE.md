@@ -101,11 +101,14 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   2026-04-28 Supabase platform change, a new table also needs an explicit
   `grant select, insert, ... to authenticated` (never `anon`), or every request
   fails with a `42501` permission error regardless of policy.
-- Use `supabase.auth.getClaims()` (preferred — verifies the JWT signature
-  locally, no network call) or `supabase.auth.getUser()` (also safe, but makes a
-  network call to the Auth server) for authorization checks — never
-  `supabase.auth.getSession()`, whose embedded user object is not guaranteed
-  revalidated.
+- Use `supabase.auth.getClaims()` to protect pages/data (verifies the JWT
+  signature locally, no network call — the default for authorization checks).
+  Use `supabase.auth.getUser()` when you need a fresh, current user record
+  (makes a network call to the Auth server — e.g. after a profile update or to
+  check ban status). Use `supabase.auth.getSession()` only when you
+  specifically need the raw session or token itself (e.g. an `access_token` to
+  pass elsewhere) — never for authorization decisions, since its embedded user
+  object is not guaranteed revalidated.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
