@@ -2,6 +2,42 @@
 
 Technical retrospective on implementing [`docs/superpowers/plans/2026-09-02-flow-architect-mvp.md`](docs/superpowers/plans/2026-09-02-flow-architect-mvp.md) — an AI yoga sequencing coach (Next.js App Router, Supabase, OpenRouter).
 
+The app is live at <https://flow-architect.vercel.app>, running
+`anthropic/claude-sonnet-4.5` through OpenRouter. What follows is what the process
+caught, what it missed, and why; the requirement-by-requirement mapping with evidence
+lives in [`README.md`](README.md).
+
+## Scope: required vs optional
+
+**Required (7/7).** Self-chosen AI-first app; Supabase auth with signed-out lockout;
+a real OpenRouter call made server-side only; per-user persistence under owner-scoped
+RLS; secrets confined to `.env.local` and the Vercel dashboard; `ai-code-reviewer` run
+on a PR before merge; AI rules in `CLAUDE.md`. RAG was deliberately not used.
+
+**Optional, completed:**
+
+- *Deploy to a live Vercel URL* (Medium) — production deploy with every secret held in
+  the Vercel dashboard. Verified from outside the app: signed-out `GET /dashboard`
+  returns a 307 to `/auth/login`.
+- *Playwright tests for the AI feature* (Medium) — the happy path against the **real**
+  OpenRouter API, the signed-out lockout, and a cross-user privacy test. See
+  "Playwright coverage for the AI feature" below.
+- *Model display* (Easy, [PR #5](https://github.com/minhthudang-sys/flow-architect/pull/5)) — the model that served each generation was already
+  read from OpenRouter's own response and stored on every row, and had been sitting
+  unused in the database since the MVP. Surfacing it was a ten-line change; noticing it
+  existed took reading the schema against the optional-task list.
+- *OpenRouter privacy settings* (Easy) — training and prompt-publishing off, ZDR
+  considered and declined with reasons. Recorded in the README rather than left as
+  whatever the account defaulted to.
+
+**Optional, not attempted:** streaming responses, usage/cost indicator, user-selectable
+model, agentic RAG, multimodal input, shareable public outputs.
+
+**Beyond the brief:** three security-scanner agents run against merged `master`
+(open-redirect fix, rate limiting on the billed AI call, security headers, UUID route
+validation, bounded AI-output sizes), a dual-agent review of the visual redesign, and
+the starter-template cleanup below — all written up in the sections that follow.
+
 ## Process and tooling
 
 | Phase | Skill / agent / tool | Notes |
@@ -150,3 +186,12 @@ Both independently identified the same High/Critical issue — a broken label as
 - **"Styling-only" was not styling-only.** Restyling shared primitives (`Label`, `CardTitle`, `Textarea`) changed the rendering and behaviour of files that never appear in the diff — every auth form inherited an 11px uppercase grey label without being touched. A diff-scoped review is structurally blind to this; both agents caught it only by reasoning outward from the primitive to its callers.
 - **Fixing a classifier without checking its call sites created a new bug.** Narrowing the `breath` keywords correctly fixed the sequence list and simultaneously broke both empty states, which passed the now-unmatched literal `"breath"`. The fix and the regression were in the same session, minutes apart.
 - **Two of the reviewers' findings did not survive verification** (the `instant` claim, the `field-sizing-content` claim). Both were plausible and one cited documentation. Checking each against the source or the observed logs before acting was what separated the real findings from the confident-sounding ones.
+
+## Observations from the review-readiness pass
+
+- **Nothing in the loop owned the first screen.** Nine reviewed tasks, a whole-branch
+  review, three security scanners and a dual-agent design review all ran while the root
+  URL still served the starter template's tutorial page — and two auth redirects still
+  pointed into `/protected`, a route belonging to that template. Every check was scoped
+  to a diff or a route under `/dashboard`; the app's actual entry point was in no
+  task's scope, so no amount of reviewing the changes could surface it.
