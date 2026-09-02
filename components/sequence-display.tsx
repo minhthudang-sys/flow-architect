@@ -28,7 +28,9 @@ export function SequenceDisplay({ sequence }: { sequence: GeneratedSequence }) {
               aria-hidden="true"
               className="absolute left-0 top-[0.3rem] h-1.5 w-1.5 -translate-x-[0.1875rem] rounded-full bg-primary ring-4 ring-background"
             />
-            <h3 className="eyebrow">{stage.title}</h3>
+            {/* foreground, not muted: these are the sequence's primary
+                structure for a teacher scanning it mid-class */}
+            <h3 className="eyebrow text-foreground">{stage.title}</h3>
             <ul className="mt-4 flex flex-col gap-3">
               {stage.items.map((item, i) => (
                 <li key={i} className="flex items-start gap-3.5">

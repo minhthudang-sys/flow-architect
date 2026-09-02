@@ -18,7 +18,7 @@ export default async function SequencesPage() {
     <div>
       <header className="mb-12 max-w-xl">
         <p className="eyebrow">Library</p>
-        <h1 className="mt-5 font-serif text-4xl italic leading-[1.15] tracking-tight">
+        <h1 className="page-title mt-5">
           Your sequences
         </h1>
       </header>
@@ -26,7 +26,7 @@ export default async function SequencesPage() {
       {sequences.length === 0 ? (
         <div className="border-t py-16">
           <div className="flex items-center gap-4">
-            <PoseGlyph text="breath" className="h-6 w-6 text-muted-foreground" />
+            <PoseGlyph category="breath" className="h-6 w-6 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               Nothing saved yet.
             </p>

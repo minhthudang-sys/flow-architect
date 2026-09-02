@@ -30,7 +30,9 @@ export type PoseCategory =
 // Matching a bare "breath" would swallow almost the entire sequence, since
 // nearly every instruction ends in "5 breaths".
 const KEYWORDS: [PoseCategory, string[]][] = [
-  ['rest', ['savasana', 'shavasana', 'corpse', "child's pose", 'childs pose', 'balasana', 'rest', 'stillness']],
+  // 'rest in'/'resting', never a bare 'rest' — that substring also matches
+  // "restorative", which would mask the actual shape of a restorative pose.
+  ['rest', ['savasana', 'shavasana', 'corpse', "child's pose", 'childs pose', 'balasana', 'rest in', 'resting', 'stillness']],
   ['inversion', ['down dog', 'downward', 'adho mukha', 'headstand', 'shoulderstand', 'handstand', 'inversion', 'sirsasana', 'sarvangasana', 'legs up', 'halasana', 'plow']],
   ['balance', ['tree pose', 'vrksasana', 'eagle', 'garudasana', 'half moon', 'ardha chandrasana', 'dancer', 'natarajasana', 'balance', 'crow', 'bakasana', 'warrior iii', 'warrior 3', 'airplane']],
   ['twist', ['twist', 'revolved', 'parivrtta', 'marichyasana', 'bharadvaja']],
@@ -140,11 +142,16 @@ const GLYPHS: Record<PoseCategory, React.ReactNode> = {
 
 export function PoseGlyph({
   text,
+  category,
   className,
 }: {
-  text: string
+  text?: string
+  /** Pick a mark directly, for decorative use where there is no pose text. */
+  category?: PoseCategory
   className?: string
 }) {
+  const resolved = category ?? (text ? poseCategory(text) : 'neutral')
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -156,7 +163,7 @@ export function PoseGlyph({
       aria-hidden="true"
       className={cn('h-5 w-5 shrink-0', className)}
     >
-      {GLYPHS[poseCategory(text)]}
+      {GLYPHS[resolved]}
     </svg>
   )
 }

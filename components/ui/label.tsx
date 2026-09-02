@@ -7,9 +7,10 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 // Field labels use the structural eyebrow register — small letter-spaced
-// caps, the editorial-poster label voice rather than a heading.
+// caps, the editorial-poster label voice rather than a heading. `.eyebrow`
+// (app/globals.css) is the single source of truth for that register.
 const labelVariants = cva(
-  "text-[0.6875rem] font-medium uppercase tracking-[0.16em] leading-none text-muted-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+  "eyebrow leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
 );
 
 const Label = React.forwardRef<

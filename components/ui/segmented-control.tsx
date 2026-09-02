@@ -25,7 +25,9 @@ export function SegmentedControl({
         <RadioGroup.Item
           key={option.value}
           value={option.value}
-          className="flex-1 whitespace-nowrap rounded-[0.1875rem] px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+          // ring-offset matters here: the checked item is the one roving
+          // tabindex lands on, and ring-on-primary alone is only 1.75:1.
+          className="flex-1 whitespace-nowrap rounded-[0.1875rem] px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
         >
           {option.label}
         </RadioGroup.Item>

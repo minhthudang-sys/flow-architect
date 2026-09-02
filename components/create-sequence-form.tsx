@@ -16,13 +16,15 @@ import { useRouter } from 'next/navigation'
 
 type Preview = { input: SequenceInput; sequence: GeneratedSequence; model: string }
 
-const LEVELS = [
+// Typed against the schema so a renamed or added enum member fails the build
+// here rather than silently dropping an option from the control.
+const LEVELS: { value: SequenceInput['studentLevel']; label: string }[] = [
   { value: 'beginner', label: 'Beginner' },
   { value: 'intermediate', label: 'Intermediate' },
   { value: 'advanced', label: 'Advanced' },
 ]
 
-const STYLES = [
+const STYLES: { value: SequenceInput['teachingStyle']; label: string }[] = [
   { value: 'vinyasa', label: 'Vinyasa' },
   { value: 'hatha', label: 'Hatha' },
   { value: 'yin', label: 'Yin' },
@@ -123,19 +125,25 @@ export function CreateSequenceForm() {
               </FormItem>
             )}
           />
+          {/* Not FormLabel/FormControl: those pair <label htmlFor> with an id
+              on the control, which only associates for labelable elements.
+              A radiogroup renders a <div>, so it takes aria-labelledby. */}
           <FormField
             control={form.control}
             name="studentLevel"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Student level</FormLabel>
-                <FormControl>
-                  <SegmentedControl
-                    options={LEVELS}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  />
-                </FormControl>
+                <span id="student-level-label" className="eyebrow">
+                  Student level
+                </span>
+                <SegmentedControl
+                  aria-labelledby="student-level-label"
+                  options={LEVELS}
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
                 <FormMessage />
               </FormItem>
             )}
@@ -145,14 +153,17 @@ export function CreateSequenceForm() {
             name="teachingStyle"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Teaching style</FormLabel>
-                <FormControl>
-                  <SegmentedControl
-                    options={STYLES}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  />
-                </FormControl>
+                <span id="teaching-style-label" className="eyebrow">
+                  Teaching style
+                </span>
+                <SegmentedControl
+                  aria-labelledby="teaching-style-label"
+                  options={STYLES}
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
                 <FormMessage />
               </FormItem>
             )}

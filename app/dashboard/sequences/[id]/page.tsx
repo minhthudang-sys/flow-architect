@@ -32,7 +32,7 @@ export default async function SequencePage({ params }: { params: Promise<{ id: s
       </Link>
 
       <header className="mt-6 border-b pb-8">
-        <h1 className="font-serif text-4xl italic leading-[1.15] tracking-tight">
+        <h1 className="page-title">
           {sequence.peakPose}
         </h1>
         {sequence.theme && (

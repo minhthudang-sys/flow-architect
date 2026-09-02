@@ -17,7 +17,9 @@
     --secondary: 38 22% 91%;
     --secondary-foreground: 25 12% 18%;
     --muted: 38 22% 92%;
-    --muted-foreground: 28 7% 44%;
+    /* 40% not 44%: at 44% secondary text lands on 4.52:1, which clears AA by
+       0.02. This gives it real margin (5.25:1) at 11px eyebrow sizes. */
+    --muted-foreground: 28 8% 40%;
     --accent: 38 24% 90%;
     --accent-foreground: 25 12% 18%;
     --destructive: 8 48% 42%;
@@ -77,6 +79,12 @@
   .eyebrow {
     @apply text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground;
   }
+
+  /* The page-opening display headline. One definition rather than the same
+     five-utility string repeated in every page header. */
+  .page-title {
+    @apply font-serif text-4xl italic leading-[1.15] tracking-tight;
+  }
 }
 
 @layer utilities {
@@ -86,7 +94,9 @@
     content: "";
     position: fixed;
     inset: 0;
-    z-index: 0;
+    /* negative so the grain sits under the ink: a positioned element at 0
+       would paint above the page's non-positioned content */
+    z-index: -1;
     pointer-events: none;
     opacity: 0.025;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");

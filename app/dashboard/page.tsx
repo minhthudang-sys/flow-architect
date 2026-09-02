@@ -23,7 +23,7 @@ export default async function DashboardPage() {
     <div>
       <header className="max-w-xl">
         <p className="eyebrow">Flow Architect</p>
-        <h1 className="mt-5 font-serif text-4xl italic leading-[1.15] tracking-tight md:text-5xl">
+        <h1 className="page-title mt-5 md:text-5xl">
           Build a class with intention.
         </h1>
         <p className="mt-5 leading-relaxed text-muted-foreground">
@@ -57,7 +57,7 @@ export default async function DashboardPage() {
 
         {recent.length === 0 ? (
           <div className="flex items-center gap-4 border-t py-10">
-            <PoseGlyph text="breath" className="h-6 w-6 text-muted-foreground" />
+            <PoseGlyph category="breath" className="h-6 w-6 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               Nothing yet. Your first sequence will rest here.
             </p>

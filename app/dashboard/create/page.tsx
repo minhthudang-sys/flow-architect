@@ -5,7 +5,7 @@ export default function CreateSequencePage() {
     <div>
       <header className="mb-12 max-w-xl">
         <p className="eyebrow">New</p>
-        <h1 className="mt-5 font-serif text-4xl italic leading-[1.15] tracking-tight">
+        <h1 className="page-title mt-5">
           Create a sequence
         </h1>
         <p className="mt-5 leading-relaxed text-muted-foreground">
