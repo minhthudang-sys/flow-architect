@@ -351,19 +351,28 @@ export default defineConfig({
 
 ```ts
 // tests/helpers/test-user.ts
-import { createClient } from '@supabase/supabase-js'
+import type { Page } from '@playwright/test'
 
 export function uniqueTestEmail(prefix: string): string {
   return `${prefix}+${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
 }
 
-// Uses the anon key + real sign-up flow (no service-role key here — this
-// helper only ever acts as an ordinary end user would).
-export function anonSupabaseClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  )
+// Shared by every spec that needs a logged-in user (auth, generation,
+// privacy, real-ai) so the sign-up+login flow lives in exactly one place.
+// Relies on email-confirmation being disabled in this Supabase project's
+// auth settings for a fresh signup to be immediately usable; if it's on,
+// this needs a pre-seeded confirmed user instead.
+export async function signUpAndLogIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/auth/sign-up')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Repeat Password').fill(password)
+  await page.getByRole('button', { name: /sign up/i }).click()
+
+  await page.goto('/auth/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: /log in|sign in/i }).click()
 }
 ```
 
@@ -372,9 +381,9 @@ export function anonSupabaseClient() {
 ```ts
 // tests/auth.spec.ts
 import { test, expect } from '@playwright/test'
-import { uniqueTestEmail } from './helpers/test-user'
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
-test('sign up, sign out, sign in', async ({ page }) => {
+test('sign up shows the confirmation screen', async ({ page }) => {
   const email = uniqueTestEmail('signup')
   const password = 'Test-password-123!'
 
@@ -392,22 +401,7 @@ test('signed-out user is redirected away from /dashboard', async ({ page }) => {
 })
 
 test('sign in then sign out', async ({ page }) => {
-  // Relies on email-confirmation being disabled in this Supabase project's
-  // auth settings for test signups to be immediately usable; if it's on,
-  // this test needs a pre-seeded confirmed user instead.
-  const email = uniqueTestEmail('signin')
-  const password = 'Test-password-123!'
-
-  await page.goto('/auth/sign-up')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
-
-  await page.goto('/auth/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(page, uniqueTestEmail('signin'), 'Test-password-123!')
   await expect(page).toHaveURL(/protected|dashboard/)
 
   await page.getByRole('button', { name: /logout|log out/i }).click()
@@ -422,7 +416,7 @@ test('sign in then sign out', async ({ page }) => {
 "test": "OPENROUTER_TEST_MODE=1 playwright test",
 "test:real-ai": "playwright test --config=playwright.real.config.ts"
 ```
-(`playwright.real.config.ts` is created in Task 8.)
+(`playwright.real.config.ts` is created in Task 9. `npm run test:real-ai` will not resolve until then — that's expected, nothing else invokes it before Task 9.)
 
 ```bash
 npm run test -- tests/auth.spec.ts
@@ -888,24 +882,10 @@ export default function CreateSequencePage() {
 ```ts
 // tests/sequence-generation.spec.ts
 import { test, expect } from '@playwright/test'
-import { anonSupabaseClient, uniqueTestEmail } from './helpers/test-user'
-
-async function signUpAndLogIn(page: import('@playwright/test').Page) {
-  const email = uniqueTestEmail('gen')
-  const password = 'Test-password-123!'
-  await page.goto('/auth/sign-up')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
-  await page.goto('/auth/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
-}
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
 test('generate, preview, regenerate, save', async ({ page }) => {
-  await signUpAndLogIn(page)
+  await signUpAndLogIn(page, uniqueTestEmail('gen'), 'Test-password-123!')
   await page.goto('/dashboard/create')
 
   await page.getByLabel('Peak pose').fill('Crow')
@@ -1042,7 +1022,7 @@ git commit -m "feat: add My Sequences list and view pages"
 ```ts
 // tests/privacy.spec.ts
 import { test, expect } from '@playwright/test'
-import { uniqueTestEmail } from './helpers/test-user'
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
 test('a user cannot view another user\'s sequence by direct URL', async ({ browser }) => {
   const password = 'Test-password-123!'
@@ -1050,16 +1030,7 @@ test('a user cannot view another user\'s sequence by direct URL', async ({ brows
   // User A: sign up, create and save a sequence
   const ctxA = await browser.newContext()
   const pageA = await ctxA.newPage()
-  const emailA = uniqueTestEmail('privacy-a')
-  await pageA.goto('/auth/sign-up')
-  await pageA.getByLabel('Email').fill(emailA)
-  await pageA.getByLabel('Password', { exact: true }).fill(password)
-  await pageA.getByLabel('Repeat Password').fill(password)
-  await pageA.getByRole('button', { name: /sign up/i }).click()
-  await pageA.goto('/auth/login')
-  await pageA.getByLabel('Email').fill(emailA)
-  await pageA.getByLabel('Password').fill(password)
-  await pageA.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(pageA, uniqueTestEmail('privacy-a'), password)
 
   await pageA.goto('/dashboard/create')
   await pageA.getByLabel('Peak pose').fill('Wheel')
@@ -1072,16 +1043,7 @@ test('a user cannot view another user\'s sequence by direct URL', async ({ brows
   // User B: sign up, then try the direct URL
   const ctxB = await browser.newContext()
   const pageB = await ctxB.newPage()
-  const emailB = uniqueTestEmail('privacy-b')
-  await pageB.goto('/auth/sign-up')
-  await pageB.getByLabel('Email').fill(emailB)
-  await pageB.getByLabel('Password', { exact: true }).fill(password)
-  await pageB.getByLabel('Repeat Password').fill(password)
-  await pageB.getByRole('button', { name: /sign up/i }).click()
-  await pageB.goto('/auth/login')
-  await pageB.getByLabel('Email').fill(emailB)
-  await pageB.getByLabel('Password').fill(password)
-  await pageB.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(pageB, uniqueTestEmail('privacy-b'), password)
 
   await pageB.goto(sequenceUrl)
   await expect(pageB.getByText('Wheel')).not.toBeVisible()
@@ -1141,20 +1103,10 @@ export default defineConfig({
 ```ts
 // tests/sequence-generation.real.spec.ts
 import { test, expect } from '@playwright/test'
-import { uniqueTestEmail } from './helpers/test-user'
+import { signUpAndLogIn, uniqueTestEmail } from './helpers/test-user'
 
 test('real OpenRouter integration produces a renderable sequence', async ({ page }) => {
-  const email = uniqueTestEmail('real-ai')
-  const password = 'Test-password-123!'
-  await page.goto('/auth/sign-up')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel('Repeat Password').fill(password)
-  await page.getByRole('button', { name: /sign up/i }).click()
-  await page.goto('/auth/login')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: /log in|sign in/i }).click()
+  await signUpAndLogIn(page, uniqueTestEmail('real-ai'), 'Test-password-123!')
 
   await page.goto('/dashboard/create')
   await page.getByLabel('Peak pose').fill('Crow')
