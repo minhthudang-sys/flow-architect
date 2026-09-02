@@ -42,15 +42,22 @@ export async function saveSequenceAction(
 ): Promise<ActionResult<{ id: string }>> {
   const supabase = await createClient()
   const { data: claims, error: authError } = await supabase.auth.getClaims()
-  if (authError || !claims) return { ok: false, error: 'unauthorized' }
+  if (authError || !claims?.claims) return { ok: false, error: 'unauthorized' }
 
   const parsedInput = sequenceInputSchema.safeParse(rawInput)
-  if (!parsedInput.success) return { ok: false, error: 'invalid_input' }
+  if (!parsedInput.success) {
+    console.error('saveSequenceAction: invalid_input — input validation failed', parsedInput.error.flatten())
+    return { ok: false, error: 'invalid_input' }
+  }
 
   const parsedSequence = generatedSequenceSchema.safeParse(rawSequence)
-  if (!parsedSequence.success) return { ok: false, error: 'invalid_sequence' }
+  if (!parsedSequence.success) {
+    console.error('saveSequenceAction: invalid_sequence — sequence validation failed', parsedSequence.error.flatten())
+    return { ok: false, error: 'invalid_sequence' }
+  }
 
-  if (typeof rawModel !== 'string' || rawModel.trim().length === 0) {
+  if (typeof rawModel !== 'string' || rawModel.trim().length === 0 || rawModel.length > 200) {
+    console.error('saveSequenceAction: invalid_sequence — model field invalid')
     return { ok: false, error: 'invalid_sequence' }
   }
 
@@ -59,7 +66,8 @@ export async function saveSequenceAction(
   try {
     const { id } = await saveSequence(userId, parsedInput.data, parsedSequence.data, rawModel)
     return { ok: true, id }
-  } catch {
+  } catch (err) {
+    console.error('saveSequenceAction: save_failed', err)
     return { ok: false, error: 'save_failed' }
   }
 }

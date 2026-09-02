@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import type { GeneratedSequence, SequenceInput } from '@/lib/schemas/sequence'
+import { generatedSequenceSchema, type GeneratedSequence, type SequenceInput } from '@/lib/schemas/sequence'
 
 export type SequenceRow = SequenceInput & {
   id: string
@@ -36,7 +36,10 @@ export async function saveSequence(
   return { id: data.id }
 }
 
-function toSequenceRow(row: Record<string, unknown>): SequenceRow {
+function toSequenceRow(row: Record<string, unknown>): SequenceRow | null {
+  const parsed = generatedSequenceSchema.safeParse(row.generated_sequence)
+  if (!parsed.success) return null
+
   return {
     id: row.id as string,
     durationMinutes: row.duration_minutes as number,
@@ -45,7 +48,7 @@ function toSequenceRow(row: Record<string, unknown>): SequenceRow {
     theme: (row.theme as string | null) ?? undefined,
     teachingStyle: row.teaching_style as SequenceInput['teachingStyle'],
     additionalInstructions: (row.additional_instructions as string | null) ?? undefined,
-    generatedSequence: row.generated_sequence as GeneratedSequence,
+    generatedSequence: parsed.data,
     model: row.model as string,
     createdAt: row.created_at as string,
   }
@@ -73,5 +76,5 @@ export async function listSequences(userId: string): Promise<SequenceRow[]> {
     .order('created_at', { ascending: false })
 
   if (error || !data) return []
-  return data.map(toSequenceRow)
+  return data.map(toSequenceRow).filter((row): row is SequenceRow => row !== null)
 }

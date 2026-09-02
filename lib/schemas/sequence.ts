@@ -11,11 +11,11 @@ export const sequenceInputSchema = z.object({
 export type SequenceInput = z.infer<typeof sequenceInputSchema>
 
 export const generatedSequenceSchema = z.object({
-  warmup: z.array(z.string().min(1)).min(1),
-  peakPosePrep: z.array(z.string().min(1)).min(1),
-  mainSequence: z.array(z.string().min(1)).min(1),
-  cooldown: z.array(z.string().min(1)).min(1),
-  savasana: z.string().min(1),
-  notes: z.string().optional(),
+  warmup: z.array(z.string().min(1).max(500)).min(1).max(50),
+  peakPosePrep: z.array(z.string().min(1).max(500)).min(1).max(50),
+  mainSequence: z.array(z.string().min(1).max(500)).min(1).max(50),
+  cooldown: z.array(z.string().min(1).max(500)).min(1).max(50),
+  savasana: z.string().min(1).max(500),
+  notes: z.string().max(2000).optional(),
 })
 export type GeneratedSequence = z.infer<typeof generatedSequenceSchema>
