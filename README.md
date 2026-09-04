@@ -192,6 +192,10 @@ docs/superpowers/                 design spec and implementation plan
 
 ## Documentation
 
+- [`docs/adr/0001-flow-architect-architecture.md`](docs/adr/0001-flow-architect-architecture.md) —
+  architecture decision record: the server-only AI call, the preview-then-save flow, RLS as
+  the authorization mechanism, the alternatives rejected, and the tripwires that would
+  invalidate the decision.
 - [`reflection.md`](reflection.md) — technical retrospective: process, the whole-branch and
   dual-agent code reviews, every finding fixed or declined with evidence, and the post-merge
   security audit.

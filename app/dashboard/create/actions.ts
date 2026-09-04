@@ -28,7 +28,10 @@ export async function generateSequenceAction(
   }
 
   const parsedInput = sequenceInputSchema.safeParse(rawInput)
-  if (!parsedInput.success) return { ok: false, error: 'invalid_input' }
+  if (!parsedInput.success) {
+    console.error('generateSequenceAction: invalid_input — input validation failed', parsedInput.error.flatten())
+    return { ok: false, error: 'invalid_input' }
+  }
 
   let sequence: GeneratedSequence
   let model: string
@@ -36,12 +39,16 @@ export async function generateSequenceAction(
     const result = await generateSequence(parsedInput.data)
     sequence = result.sequence
     model = result.model
-  } catch {
+  } catch (err) {
+    console.error('generateSequenceAction: generation_failed', err)
     return { ok: false, error: 'generation_failed' }
   }
 
   const parsedSequence = generatedSequenceSchema.safeParse(sequence)
-  if (!parsedSequence.success) return { ok: false, error: 'invalid_sequence' }
+  if (!parsedSequence.success) {
+    console.error('generateSequenceAction: invalid_sequence — sequence validation failed', parsedSequence.error.flatten())
+    return { ok: false, error: 'invalid_sequence' }
+  }
 
   return { ok: true, input: parsedInput.data, sequence: parsedSequence.data, model }
 }

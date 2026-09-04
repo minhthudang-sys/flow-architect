@@ -59,7 +59,10 @@ export async function generateSequence(
     }),
   })
 
-  if (!response.ok) throw new Error(`OpenRouter request failed: ${response.status}`)
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '')
+    throw new Error(`OpenRouter request failed: ${response.status} ${errorBody}`)
+  }
 
   const body = await response.json()
   const content = body.choices?.[0]?.message?.content
